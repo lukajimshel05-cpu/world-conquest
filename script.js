@@ -1,10 +1,9 @@
-
 const gameCanvas = document.getElementById("map");
 const ctx = gameCanvas.getContext("2d");
 
-const W = 100;
-const H = 60;
-const SIZE = 10;
+const W = 160;
+const H = 100;
+const SIZE = 7;
 
 const colors = {
   sea: "#183452",
@@ -28,7 +27,9 @@ const botColors = [
 let map = [];
 let cities = [];
 let factories = [];
+let ports = [];
 let ships = [];
+let defensePosts = [];
 let bots = [];
 
 let gameStarted = false;
@@ -48,6 +49,8 @@ let dragging = false;
 let lastMouseX = 0;
 let lastMouseY = 0;
 
+const DEFENSE_RADIUS = 5;
+
 const lobby = document.getElementById("lobby");
 const difficultyMenu = document.getElementById("difficultyMenu");
 const lobbyMessage = document.getElementById("lobbyMessage");
@@ -58,13 +61,391 @@ const mainMenuView = document.getElementById("mainMenuView");
 const multiplayerMenu = document.getElementById("multiplayerMenu");
 const roomLobby = document.getElementById("roomLobby");
 
-// MULTIPLAYER VARIABLES
-
 let selectedMap = "world";
 let currentRoomCode = "";
 let isReady = false;
 
+// =====================================================
+// SHARP ORGANIC MAP BORDERS + TERRAIN RELIEF
+// NO BLUR
+// =====================================================
+
+let smoothMapCanvas = null;
+let smoothMapCacheKey = "";
+
+const SMOOTH_SCALE = 4;
+
+function terrainNoise(x, y) {
+  const value =
+    Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+
+  return value - Math.floor(value);
+}
+
+function getMapOwnerKey() {
+  let key = "";
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      key += map[y][x].owner + "|";
+    }
+  }
+
+  return key;
+}
+
+function getVerticalBorderOffset(edgeX, segmentY, localY) {
+  const t = localY / SIZE;
+  const envelope = Math.sin(Math.PI * t);
+
+  const wave =
+    Math.sin(edgeX * 2.17 + segmentY * 1.83 + localY * 0.38) * 0.65 +
+    Math.sin(edgeX * 0.91 - segmentY * 2.71 + localY * 0.19) * 0.35;
+
+  return wave * (1.65 * SIZE / 10) * envelope;
+}
+
+function getHorizontalBorderOffset(edgeY, segmentX, localX) {
+  const t = localX / SIZE;
+  const envelope = Math.sin(Math.PI * t);
+
+  const wave =
+    Math.sin(edgeY * 2.31 + segmentX * 1.67 + localX * 0.36) * 0.65 +
+    Math.sin(edgeY * 0.83 - segmentX * 2.53 + localX * 0.21) * 0.35;
+
+  return wave * (1.65 * SIZE / 10) * envelope;
+}
+
+function addMapSidePoints(points, side, x, y, hasBorder) {
+  const steps = [
+    0,
+    SIZE * 0.2,
+    SIZE * 0.4,
+    SIZE * 0.6,
+    SIZE * 0.8,
+    SIZE
+  ];
+
+  if (side === "top") {
+    steps.forEach(localX => {
+      const offset = hasBorder
+        ? getHorizontalBorderOffset(y, x, localX)
+        : 0;
+
+      points.push([
+        (x * SIZE + localX) * SMOOTH_SCALE,
+        (y * SIZE + offset) * SMOOTH_SCALE
+      ]);
+    });
+  }
+
+  if (side === "right") {
+    steps.forEach(localY => {
+      const offset = hasBorder
+        ? getVerticalBorderOffset(x + 1, y, localY)
+        : 0;
+
+      points.push([
+        ((x + 1) * SIZE + offset) * SMOOTH_SCALE,
+        (y * SIZE + localY) * SMOOTH_SCALE
+      ]);
+    });
+  }
+
+  if (side === "bottom") {
+    [...steps].reverse().forEach(localX => {
+      const offset = hasBorder
+        ? getHorizontalBorderOffset(y + 1, x, localX)
+        : 0;
+
+      points.push([
+        (x * SIZE + localX) * SMOOTH_SCALE,
+        ((y + 1) * SIZE + offset) * SMOOTH_SCALE
+      ]);
+    });
+  }
+
+  if (side === "left") {
+    [...steps].reverse().forEach(localY => {
+      const offset = hasBorder
+        ? getVerticalBorderOffset(x, y, localY)
+        : 0;
+
+      points.push([
+        (x * SIZE + offset) * SMOOTH_SCALE,
+        (y * SIZE + localY) * SMOOTH_SCALE
+      ]);
+    });
+  }
+}
+
+function getSmoothMapCanvas() {
+  const key = getMapOwnerKey();
+
+  if (smoothMapCanvas && smoothMapCacheKey === key) {
+    return smoothMapCanvas;
+  }
+
+  const scale = SMOOTH_SCALE;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W * SIZE * scale;
+  canvas.height = H * SIZE * scale;
+
+  const mapCtx = canvas.getContext("2d");
+
+  mapCtx.fillStyle = colors.sea;
+  mapCtx.fillRect(0, 0, canvas.width, canvas.height);
+
+  mapCtx.lineJoin = "round";
+  mapCtx.lineCap = "round";
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const tile = map[y][x];
+      const owner = tile.owner;
+
+      const topOwner = valid(x, y - 1)
+        ? map[y - 1][x].owner
+        : "sea";
+
+      const rightOwner = valid(x + 1, y)
+        ? map[y][x + 1].owner
+        : "sea";
+
+      const bottomOwner = valid(x, y + 1)
+        ? map[y + 1][x].owner
+        : "sea";
+
+      const leftOwner = valid(x - 1, y)
+        ? map[y][x - 1].owner
+        : "sea";
+
+      const points = [];
+
+      addMapSidePoints(points, "top", x, y, topOwner !== owner);
+      addMapSidePoints(points, "right", x, y, rightOwner !== owner);
+      addMapSidePoints(points, "bottom", x, y, bottomOwner !== owner);
+      addMapSidePoints(points, "left", x, y, leftOwner !== owner);
+
+      if (!points.length) continue;
+
+      const fillColor =
+        colors[owner] ||
+        (botColors.includes(owner) ? owner : colors.sea);
+
+      mapCtx.beginPath();
+      mapCtx.moveTo(points[0][0], points[0][1]);
+
+      for (let i = 1; i < points.length; i++) {
+        mapCtx.lineTo(points[i][0], points[i][1]);
+      }
+
+      mapCtx.closePath();
+
+      mapCtx.fillStyle = fillColor;
+      mapCtx.fill();
+
+      mapCtx.strokeStyle = fillColor;
+      mapCtx.lineWidth = 0.45 * scale;
+      mapCtx.stroke();
+    }
+  }
+
+  mapCtx.lineWidth = 0.65 * scale;
+  mapCtx.strokeStyle = "rgba(25, 35, 30, 0.48)";
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const owner = map[y][x].owner;
+
+      if (x + 1 < W && map[y][x + 1].owner !== owner) {
+        mapCtx.beginPath();
+
+        for (let localY = 0; localY <= SIZE; localY += 1) {
+          const px =
+            ((x + 1) * SIZE +
+              getVerticalBorderOffset(x + 1, y, localY)) * scale;
+
+          const py = (y * SIZE + localY) * scale;
+
+          if (localY === 0) mapCtx.moveTo(px, py);
+          else mapCtx.lineTo(px, py);
+        }
+
+        mapCtx.stroke();
+      }
+
+      if (y + 1 < H && map[y + 1][x].owner !== owner) {
+        mapCtx.beginPath();
+
+        for (let localX = 0; localX <= SIZE; localX += 1) {
+          const px = (x * SIZE + localX) * scale;
+
+          const py =
+            ((y + 1) * SIZE +
+              getHorizontalBorderOffset(y + 1, x, localX)) * scale;
+
+          if (localX === 0) mapCtx.moveTo(px, py);
+          else mapCtx.lineTo(px, py);
+        }
+
+        mapCtx.stroke();
+      }
+    }
+  }
+
+  smoothMapCanvas = canvas;
+  smoothMapCacheKey = key;
+
+  return smoothMapCanvas;
+}
+
+function drawSmoothMap() {
+  const mapCanvas = getSmoothMapCanvas();
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+
+  ctx.drawImage(
+    mapCanvas,
+    0,
+    0,
+    mapCanvas.width,
+    mapCanvas.height,
+    0,
+    0,
+    W * SIZE,
+    H * SIZE
+  );
+
+  ctx.restore();
+}
+
+// =====================================================
+// TERRAIN RELIEF
+// =====================================================
+
+function drawTerrainRelief() {
+  ctx.save();
+
+  for (let y = 2; y < H - 2; y += 3) {
+    for (let x = 2; x < W - 2; x += 3) {
+      if (map[y][x].owner === "sea") continue;
+
+      const noise = terrainNoise(x, y);
+
+      const px = x * SIZE + SIZE / 2;
+      const py = y * SIZE + SIZE / 2;
+
+      const radius = SIZE * (1 + noise * 1.7);
+
+      const gradient = ctx.createRadialGradient(
+        px - SIZE * 0.4,
+        py - SIZE * 0.5,
+        SIZE * 0.1,
+        px,
+        py,
+        radius
+      );
+
+      gradient.addColorStop(0, "rgba(230,235,190,0.12)");
+      gradient.addColorStop(0.55, "rgba(190,205,150,0.055)");
+      gradient.addColorStop(1, "rgba(30,50,30,0)");
+
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(px, py, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  for (let y = 2; y < H - 2; y += 2) {
+    for (let x = 2; x < W - 2; x += 2) {
+      if (map[y][x].owner === "sea") continue;
+
+      const noise = terrainNoise(x * 3, y * 7);
+      if (noise < 0.965) continue;
+
+      const px = x * SIZE + SIZE / 2;
+      const py = y * SIZE + SIZE / 2;
+      const mountainSize = SIZE * (0.5 + noise * 0.5);
+
+      ctx.fillStyle = "rgba(20,30,25,0.28)";
+      ctx.beginPath();
+      ctx.moveTo(px - mountainSize, py + mountainSize * 0.55);
+      ctx.lineTo(px + mountainSize * 0.8, py + mountainSize * 0.65);
+      ctx.lineTo(px + mountainSize * 0.2, py - mountainSize * 0.7);
+      ctx.closePath();
+      ctx.fill();
+
+      const mountainGradient = ctx.createLinearGradient(
+        px - mountainSize,
+        py + mountainSize,
+        px,
+        py - mountainSize
+      );
+
+      mountainGradient.addColorStop(0, "rgba(75,85,70,0.75)");
+      mountainGradient.addColorStop(0.55, "rgba(145,150,125,0.85)");
+      mountainGradient.addColorStop(1, "rgba(225,225,205,0.95)");
+
+      ctx.fillStyle = mountainGradient;
+      ctx.beginPath();
+      ctx.moveTo(px - mountainSize, py + mountainSize * 0.5);
+      ctx.lineTo(px, py - mountainSize);
+      ctx.lineTo(px + mountainSize, py + mountainSize * 0.5);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(245,245,225,0.8)";
+      ctx.beginPath();
+      ctx.moveTo(px, py - mountainSize);
+      ctx.lineTo(px - mountainSize * 0.3, py - mountainSize * 0.25);
+      ctx.lineTo(px + mountainSize * 0.1, py - mountainSize * 0.42);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  for (let y = 1; y < H - 1; y += 4) {
+    for (let x = 1; x < W - 1; x += 4) {
+      if (map[y][x].owner === "sea") continue;
+
+      const noise = terrainNoise(x * 11, y * 13);
+      if (noise < 0.42) continue;
+
+      const px = x * SIZE + SIZE / 2;
+      const py = y * SIZE + SIZE / 2;
+      const radius = SIZE * (0.7 + noise * 0.7);
+
+      const hill = ctx.createRadialGradient(
+        px - SIZE * 0.3,
+        py - SIZE * 0.3,
+        SIZE * 0.1,
+        px,
+        py,
+        radius
+      );
+
+      hill.addColorStop(0, "rgba(225,230,185,0.17)");
+      hill.addColorStop(0.65, "rgba(140,160,105,0.09)");
+      hill.addColorStop(1, "rgba(45,65,35,0)");
+
+      ctx.fillStyle = hill;
+      ctx.beginPath();
+      ctx.arc(px, py, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+}
+
+// =====================================================
 // CANVAS
+// =====================================================
 
 function resizeCanvas() {
   const dpr = window.devicePixelRatio || 1;
@@ -83,7 +464,9 @@ function setMessage(message) {
   if (el) el.textContent = message;
 }
 
+// =====================================================
 // MENU HELPERS
+// =====================================================
 
 function showMenu(menu) {
   if (mainMenuView) mainMenuView.style.display = "none";
@@ -94,8 +477,6 @@ function showMenu(menu) {
 
   if (menu) menu.style.display = "flex";
 }
-
-// SINGLEPLAYER MENU
 
 document.getElementById("singleplayer").onclick = () => {
   showMenu(difficultyMenu);
@@ -111,8 +492,6 @@ document.getElementById("easy").onclick = () => startGame("easy");
 document.getElementById("medium").onclick = () => startGame("medium");
 document.getElementById("hard").onclick = () => startGame("hard");
 
-// SETTINGS
-
 document.getElementById("settings").onclick = () => {
   lobbyMessage.textContent = "SETTINGS - COMING SOON...";
 
@@ -121,7 +500,109 @@ document.getElementById("settings").onclick = () => {
   }, 3000);
 };
 
+// =====================================================
+// BUILDING BUTTONS
+// =====================================================
+
+(function addBuildingInterface() {
+  const portButton = document.createElement("button");
+  portButton.id = "buildPort";
+  portButton.type = "button";
+  portButton.innerHTML = "⚓ PORT <span>3</span>";
+
+  const defenseButton = document.createElement("button");
+  defenseButton.id = "buildDefense";
+  defenseButton.type = "button";
+  defenseButton.innerHTML = "🛡️ DEFENSE <span>4</span>";
+
+  const cityButton = document.getElementById("buildCity");
+
+  if (cityButton && cityButton.parentNode) {
+    cityButton.parentNode.insertBefore(portButton, cityButton.nextSibling);
+    cityButton.parentNode.insertBefore(defenseButton, portButton.nextSibling);
+  } else if (bottomBar) {
+    bottomBar.appendChild(portButton);
+    bottomBar.appendChild(defenseButton);
+  }
+
+  const portCounter = document.createElement("div");
+  portCounter.className = "resource";
+  portCounter.id = "portCounter";
+  portCounter.innerHTML = '⚓ PORTS: <b id="portCount">0</b>';
+
+  const defenseCounter = document.createElement("div");
+  defenseCounter.className = "resource";
+  defenseCounter.id = "defenseCounter";
+  defenseCounter.innerHTML = '🛡️ DEFENSE: <b id="defenseCount">0</b>';
+
+  if (bottomBar) {
+    bottomBar.appendChild(portCounter);
+    bottomBar.appendChild(defenseCounter);
+  }
+
+  const style = document.createElement("style");
+
+  style.textContent = `
+    #buildPort {
+      background: linear-gradient(135deg, #246b85, #153d55);
+      border: 1px solid #5ab4d5;
+      color: white;
+      border-radius: 6px;
+      padding: 11px 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #buildPort:hover { background: #287fa3; }
+
+    #buildDefense {
+      background: linear-gradient(135deg, #386d58, #193e35);
+      border: 1px solid #69c99b;
+      color: white;
+      border-radius: 6px;
+      padding: 11px 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #buildDefense:hover { background: #287b59; }
+
+    #buildPort span,
+    #buildDefense span {
+      color: #ffd45c;
+      margin-left: 5px;
+    }
+
+    #portCounter,
+    #defenseCounter {
+      font-size: 14px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    #portCounter b { color: #ffd45c; }
+    #defenseCounter b { color: #75e5a7; }
+
+    @media (max-width: 650px) {
+      #buildPort,
+      #buildDefense {
+        padding: 9px;
+        font-size: 11px;
+      }
+
+      #portCounter,
+      #defenseCounter {
+        font-size: 11px;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+})();
+
+// =====================================================
 // START GAME
+// =====================================================
 
 function startGame(difficulty) {
   aiDifficulty = difficulty || "medium";
@@ -133,6 +614,9 @@ function startGame(difficulty) {
 
   selectedShipTarget = null;
   buildingMode = null;
+
+  smoothMapCanvas = null;
+  smoothMapCacheKey = "";
 
   lobby.style.display = "none";
   difficultyMenu.style.display = "none";
@@ -148,7 +632,9 @@ function startGame(difficulty) {
   setMessage("CHOOSE AN UNCLAIMED LAND TILE TO START!");
 }
 
+// =====================================================
 // STATS
+// =====================================================
 
 function updateStats() {
   const armyEl = document.getElementById("army");
@@ -161,17 +647,40 @@ function updateStats() {
 }
 
 function updateBottomBar() {
-  document.getElementById("bottomGold").textContent = player.gold;
-  document.getElementById("bottomArmy").textContent = player.army;
+  const bottomGold = document.getElementById("bottomGold");
+  const bottomArmy = document.getElementById("bottomArmy");
+  const cityCount = document.getElementById("cityCount");
+  const factoryCount = document.getElementById("factoryCount");
 
-  document.getElementById("cityCount").textContent =
-    cities.filter(c => c.owner === "player").length;
+  if (bottomGold) bottomGold.textContent = player.gold;
+  if (bottomArmy) bottomArmy.textContent = player.army;
 
-  document.getElementById("factoryCount").textContent =
-    factories.filter(f => f.owner === "player").length;
+  if (cityCount) {
+    cityCount.textContent =
+      cities.filter(c => c.owner === "player").length;
+  }
+
+  if (factoryCount) {
+    factoryCount.textContent =
+      factories.filter(f => f.owner === "player").length;
+  }
+
+  const portCount = document.getElementById("portCount");
+  if (portCount) {
+    portCount.textContent =
+      ports.filter(p => p.owner === "player").length;
+  }
+
+  const defenseCount = document.getElementById("defenseCount");
+  if (defenseCount) {
+    defenseCount.textContent =
+      defensePosts.filter(p => p.owner === "player").length;
+  }
 }
 
+// =====================================================
 // HELPERS
+// =====================================================
 
 function valid(x, y) {
   return x >= 0 && x < W && y >= 0 && y < H;
@@ -190,38 +699,60 @@ function getNeighbors(x, y) {
   ].filter(([nx, ny]) => valid(nx, ny));
 }
 
+function isCoastal(x, y) {
+  if (!valid(x, y) || map[y][x].owner !== "player") {
+    return false;
+  }
+
+  return getNeighbors(x, y).some(([nx, ny]) => {
+    return map[ny][nx].owner === "sea";
+  });
+}
+
+function isProtectedByDefensePost(x, y) {
+  return defensePosts.some(post => {
+    if (post.owner !== "player") return false;
+
+    const dx = x - post.x;
+    const dy = y - post.y;
+
+    return Math.sqrt(dx * dx + dy * dy) <= DEFENSE_RADIUS;
+  });
+}
+
+// =====================================================
 // MAP GENERATION
+// =====================================================
 
 function generateMap() {
   map = [];
   cities = [];
   factories = [];
+  ports = [];
   ships = [];
+  defensePosts = [];
   bots = [];
+
+  smoothMapCanvas = null;
+  smoothMapCacheKey = "";
+
+  const mode = selectedMap || "world";
 
   for (let y = 0; y < H; y++) {
     map[y] = [];
 
     for (let x = 0; x < W; x++) {
-      const nx = (x - W / 2) / (W / 2);
-      const ny = (y - H / 2) / (H / 2);
+      const nx = (x + 0.5) / W;
+      const ny = (y + 0.5) / H;
 
-      const noise = Math.random() * 0.25;
-      const distance = Math.sqrt(nx * nx + ny * ny);
-
-      const island =
-        Math.sin(x * 0.16) * 0.18 +
-        Math.cos(y * 0.19) * 0.16 +
-        Math.sin((x + y) * 0.09) * 0.15;
-
-      const land =
-        distance < 0.95 &&
-        island + noise > -0.08;
+      const land = isLandAt(nx, ny, mode);
 
       map[y][x] = {
         owner: land ? "neutral" : "sea",
         city: false,
-        factory: false
+        factory: false,
+        port: false,
+        defensePost: false
       };
     }
   }
@@ -229,11 +760,11 @@ function generateMap() {
 
 function createBots() {
   const positions = [
-    [15, 12],
-    [80, 12],
-    [15, 45],
-    [80, 45],
-    [50, 8]
+    [24, 20],
+    [128, 20],
+    [24, 75],
+    [128, 75],
+    [80, 13]
   ];
 
   positions.forEach((pos, i) => {
@@ -241,45 +772,106 @@ function createBots() {
       color: botColors[i],
       army: 100,
       gold: 300,
-      alive: true
+      alive: true,
+      level: 1,
+      allied: false,
+      angry: false
     };
 
     bots.push(bot);
 
-    for (let y = pos[1] - 1; y <= pos[1] + 1; y++) {
-      for (let x = pos[0] - 1; x <= pos[0] + 1; x++) {
+    let bestTile = null;
+    let bestDistance = Infinity;
+
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (map[y][x].owner !== "neutral") continue;
+
+        const distance =
+          Math.abs(x - pos[0]) + Math.abs(y - pos[1]);
+
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestTile = { x, y };
+        }
+      }
+    }
+
+    if (!bestTile) return;
+
+    for (let y = bestTile.y - 1; y <= bestTile.y + 1; y++) {
+      for (let x = bestTile.x - 1; x <= bestTile.x + 1; x++) {
         if (valid(x, y) && map[y][x].owner === "neutral") {
           map[y][x].owner = bot.color;
         }
       }
     }
   });
+
+  smoothMapCacheKey = "";
 }
 
+// =====================================================
 // DRAWING
+// =====================================================
 
 function draw() {
+  drawSmoothMap();
+  drawTerrainRelief();
+
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const tile = map[y][x];
 
-      ctx.fillStyle = colors[tile.owner] || tile.owner;
-      ctx.fillRect(x * SIZE, y * SIZE, SIZE, SIZE);
-
-      ctx.strokeStyle = "rgba(0,0,0,0.12)";
-      ctx.strokeRect(x * SIZE, y * SIZE, SIZE, SIZE);
-
       if (tile.city) drawCity(x, y);
       if (tile.factory) drawFactory(x, y);
+      if (tile.port) drawPort(x, y);
+      if (tile.defensePost) drawDefensePost(x, y);
     }
   }
 
+  defensePosts.forEach(post => {
+    if (post.owner !== "player") return;
+
+    const centerX = post.x * SIZE + SIZE / 2;
+    const centerY = post.y * SIZE + SIZE / 2;
+
+    ctx.beginPath();
+    ctx.arc(
+      centerX,
+      centerY,
+      DEFENSE_RADIUS * SIZE,
+      0,
+      Math.PI * 2
+    );
+
+    ctx.fillStyle = "rgba(70, 220, 140, 0.08)";
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(90, 255, 160, 0.75)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.lineWidth = 1;
+  });
+
   ships.forEach(ship => {
+    const s = SIZE / 10;
+
     ctx.fillStyle = "#e9f5ff";
-    ctx.fillRect(ship.x * SIZE + 2, ship.y * SIZE + 2, 6, 6);
+    ctx.fillRect(
+      ship.x * SIZE + 2 * s,
+      ship.y * SIZE + 2 * s,
+      6 * s,
+      6 * s
+    );
 
     ctx.fillStyle = "#24394d";
-    ctx.fillRect(ship.x * SIZE + 3, ship.y * SIZE + 4, 4, 2);
+    ctx.fillRect(
+      ship.x * SIZE + 3 * s,
+      ship.y * SIZE + 4 * s,
+      4 * s,
+      2 * s
+    );
   });
 
   if (selectedShipTarget) {
@@ -300,46 +892,92 @@ function draw() {
 function drawCity(x, y) {
   const px = x * SIZE;
   const py = y * SIZE;
+  const s = SIZE / 10;
 
   ctx.fillStyle = "#168f7a";
   ctx.beginPath();
-  ctx.arc(px + 5, py + 5, 5, 0, Math.PI * 2);
+  ctx.arc(px + 5 * s, py + 5 * s, 5 * s, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = "#263b43";
-  ctx.fillRect(px + 1, py + 3, 3, 5);
-  ctx.fillRect(px + 5, py + 1, 3, 7);
+  ctx.fillRect(px + 1 * s, py + 3 * s, 3 * s, 5 * s);
+  ctx.fillRect(px + 5 * s, py + 1 * s, 3 * s, 7 * s);
 
   ctx.fillStyle = "#d9e8dc";
-  ctx.fillRect(px + 1, py + 2, 3, 2);
-  ctx.fillRect(px + 5, py, 3, 2);
+  ctx.fillRect(px + 1 * s, py + 2 * s, 3 * s, 2 * s);
+  ctx.fillRect(px + 5 * s, py, 3 * s, 2 * s);
 
   ctx.fillStyle = "#ffdf65";
-  ctx.fillRect(px + 2, py + 5, 1, 1);
-  ctx.fillRect(px + 6, py + 4, 1, 1);
+  ctx.fillRect(px + 2 * s, py + 5 * s, 1 * s, 1 * s);
+  ctx.fillRect(px + 6 * s, py + 4 * s, 1 * s, 1 * s);
 }
 
 function drawFactory(x, y) {
   const px = x * SIZE;
   const py = y * SIZE;
+  const s = SIZE / 10;
 
   ctx.fillStyle = "#bd9454";
   ctx.beginPath();
-  ctx.arc(px + 5, py + 5, 5, 0, Math.PI * 2);
+  ctx.arc(px + 5 * s, py + 5 * s, 5 * s, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = "#333b40";
-  ctx.fillRect(px + 1, py + 4, 8, 5);
-  ctx.fillRect(px + 6, py + 1, 2, 4);
+  ctx.fillRect(px + 1 * s, py + 4 * s, 8 * s, 5 * s);
+  ctx.fillRect(px + 6 * s, py + 1 * s, 2 * s, 4 * s);
 
   ctx.fillStyle = "#e3c69b";
-  ctx.fillRect(px + 1, py + 3, 8, 2);
+  ctx.fillRect(px + 1 * s, py + 3 * s, 8 * s, 2 * s);
 
   ctx.fillStyle = "#ffda64";
-  ctx.fillRect(px + 3, py + 6, 2, 2);
+  ctx.fillRect(px + 3 * s, py + 6 * s, 2 * s, 2 * s);
 }
 
+function drawPort(x, y) {
+  const px = x * SIZE;
+  const py = y * SIZE;
+  const s = SIZE / 10;
+
+  ctx.fillStyle = "#795333";
+  ctx.fillRect(px + 1 * s, py + 5 * s, 8 * s, 3 * s);
+
+  ctx.fillStyle = "#e6e9ed";
+  ctx.beginPath();
+  ctx.moveTo(px + 2 * s, py + 4 * s);
+  ctx.lineTo(px + 8 * s, py + 4 * s);
+  ctx.lineTo(px + 7 * s, py + 7 * s);
+  ctx.lineTo(px + 3 * s, py + 7 * s);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#f5d77b";
+  ctx.fillRect(px + 4 * s, py + 1 * s, 1 * s, 4 * s);
+
+  ctx.fillStyle = "#ffdf65";
+  ctx.fillRect(px + 5 * s, py + 1 * s, 3 * s, 2 * s);
+}
+
+function drawDefensePost(x, y) {
+  const px = x * SIZE;
+  const py = y * SIZE;
+  const s = SIZE / 10;
+
+  ctx.fillStyle = "#244b3b";
+  ctx.fillRect(px + 2 * s, py + 3 * s, 6 * s, 6 * s);
+
+  ctx.fillStyle = "#72d49b";
+  ctx.fillRect(px + 1 * s, py + 1 * s, 8 * s, 3 * s);
+
+  ctx.fillStyle = "#d5f5df";
+  ctx.fillRect(px + 4 * s, py + 3 * s, 2 * s, 5 * s);
+
+  ctx.fillStyle = "#fff0a0";
+  ctx.fillRect(px + 6 * s, py, 3 * s, 2 * s);
+}
+
+// =====================================================
 // ZOOM AND POSITION
+// =====================================================
 
 function centerMap() {
   resizeCanvas();
@@ -409,7 +1047,9 @@ gameCanvas.addEventListener("wheel", event => {
   redrawZoom();
 }, { passive: false });
 
+// =====================================================
 // START NATION
+// =====================================================
 
 function startNation(x, y) {
   if (!ownsLand(x, y, "neutral")) {
@@ -420,13 +1060,17 @@ function startNation(x, y) {
   map[y][x].owner = "player";
   startedNation = true;
 
+  smoothMapCacheKey = "";
+
   setMessage("YOUR NATION HAS BEEN CREATED!");
 
   updateStats();
   redrawZoom();
 }
 
+// =====================================================
 // EXPANSION
+// =====================================================
 
 function expandFrom(x, y) {
   if (!ownsLand(x, y, "player")) return;
@@ -464,6 +1108,8 @@ function expandFrom(x, y) {
     const tile = candidates.splice(index, 1)[0];
 
     map[tile.y][tile.x].owner = "player";
+    smoothMapCacheKey = "";
+
     player.army -= 2;
     expanded++;
 
@@ -489,7 +1135,9 @@ function expandRandom() {
   }
 }
 
+// =====================================================
 // ATTACK
+// =====================================================
 
 function attackTile(x, y) {
   if (!valid(x, y)) return;
@@ -511,6 +1159,7 @@ function attackTile(x, y) {
 
   player.army -= 20;
   map[y][x].owner = "player";
+  smoothMapCacheKey = "";
 
   updateStats();
   redrawZoom();
@@ -535,6 +1184,7 @@ function attackAllBots() {
         if (adjacent && player.army >= 20) {
           player.army -= 20;
           map[y][x].owner = "player";
+          smoothMapCacheKey = "";
 
           updateStats();
           redrawZoom();
@@ -545,7 +1195,9 @@ function attackAllBots() {
   });
 }
 
+// =====================================================
 // BUILDINGS
+// =====================================================
 
 function buildCity(x, y) {
   if (!ownsLand(x, y, "player")) {
@@ -553,7 +1205,12 @@ function buildCity(x, y) {
     return;
   }
 
-  if (map[y][x].city || map[y][x].factory) {
+  if (
+    map[y][x].city ||
+    map[y][x].factory ||
+    map[y][x].port ||
+    map[y][x].defensePost
+  ) {
     setMessage("BUILDING ALREADY EXISTS!");
     return;
   }
@@ -581,7 +1238,12 @@ function buildFactory(x, y) {
     return;
   }
 
-  if (map[y][x].city || map[y][x].factory) {
+  if (
+    map[y][x].city ||
+    map[y][x].factory ||
+    map[y][x].port ||
+    map[y][x].defensePost
+  ) {
     setMessage("BUILDING ALREADY EXISTS!");
     return;
   }
@@ -603,10 +1265,95 @@ function buildFactory(x, y) {
   redrawZoom();
 }
 
+function buildPort(x, y) {
+  if (!ownsLand(x, y, "player")) {
+    setMessage("SELECT YOUR OWN LAND!");
+    return;
+  }
+
+  if (!isCoastal(x, y)) {
+    setMessage("PORT MUST BE BUILT ON COASTAL LAND!");
+    return;
+  }
+
+  if (
+    map[y][x].city ||
+    map[y][x].factory ||
+    map[y][x].port ||
+    map[y][x].defensePost
+  ) {
+    setMessage("THIS TILE ALREADY HAS A BUILDING!");
+    return;
+  }
+
+  if (player.gold < 250) {
+    setMessage("NOT ENOUGH GOLD! PORT COSTS 250.");
+    return;
+  }
+
+  player.gold -= 250;
+  map[y][x].port = true;
+
+  ports.push({ x, y, owner: "player" });
+
+  buildingMode = null;
+
+  setMessage("⚓ PORT BUILT! YOU CAN NOW SEND SHIPS FROM HERE.");
+  updateStats();
+  redrawZoom();
+}
+
+function buildDefensePost(x, y) {
+  if (!ownsLand(x, y, "player")) {
+    setMessage("SELECT YOUR OWN LAND!");
+    return;
+  }
+
+  if (
+    map[y][x].city ||
+    map[y][x].factory ||
+    map[y][x].port ||
+    map[y][x].defensePost
+  ) {
+    setMessage("THIS TILE ALREADY HAS A BUILDING!");
+    return;
+  }
+
+  if (player.gold < 350) {
+    setMessage("NOT ENOUGH GOLD! DEFENSE POST COSTS 350.");
+    return;
+  }
+
+  player.gold -= 350;
+  map[y][x].defensePost = true;
+
+  defensePosts.push({
+    x,
+    y,
+    owner: "player"
+  });
+
+  buildingMode = null;
+
+  setMessage(
+    "🛡️ DEFENSE POST BUILT! NEARBY LAND IS NOW PROTECTED."
+  );
+
+  updateStats();
+  redrawZoom();
+}
+
+// =====================================================
 // SHIPS
+// =====================================================
 
 function sendShip(x, y) {
   if (!selectedShipTarget) return;
+
+  if (!valid(x, y) || !map[y][x].port) {
+    setMessage("SELECT ONE OF YOUR PORTS TO SEND THE SHIP!");
+    return;
+  }
 
   if (player.army < 30) {
     setMessage("NOT ENOUGH ARMY!");
@@ -638,6 +1385,8 @@ function sendShip(x, y) {
   updateStats();
   redrawZoom();
 
+  setMessage("SHIP HAS LEFT THE PORT!");
+
   const timer = setInterval(() => {
     if (ship.x < ship.targetX) ship.x++;
     else if (ship.x > ship.targetX) ship.x--;
@@ -647,18 +1396,22 @@ function sendShip(x, y) {
 
     if (ship.x === ship.targetX && ship.y === ship.targetY) {
       map[ship.y][ship.x].owner = "player";
+      smoothMapCacheKey = "";
 
       ships = ships.filter(s => s !== ship);
 
       clearInterval(timer);
       setMessage("SHIP ARRIVED! LAND CAPTURED!");
+      updateStats();
     }
 
     redrawZoom();
   }, 350);
 }
 
+// =====================================================
 // RECRUIT
+// =====================================================
 
 function recruit() {
   if (player.gold < 100) {
@@ -673,34 +1426,102 @@ function recruit() {
   setMessage("25 ARMY RECRUITED!");
 }
 
-// AI
+// =====================================================
+// STRONGER BOT AI
+// =====================================================
 
-function botExpand(bot) {
-  const candidates = [];
+function getBotLandCount(bot) {
+  let count = 0;
 
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      if (map[y][x].owner !== bot.color) continue;
-
-      getNeighbors(x, y).forEach(([nx, ny]) => {
-        if (map[ny][nx].owner === "neutral") {
-          candidates.push({ x: nx, y: ny });
-        }
-      });
+      if (map[y][x].owner === bot.color) count++;
     }
   }
 
-  if (!candidates.length) return;
+  return count;
+}
 
-  const target = candidates[Math.floor(Math.random() * candidates.length)];
+function getBotTiles(bot) {
+  const tiles = [];
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (map[y][x].owner === bot.color) {
+        tiles.push({ x, y });
+      }
+    }
+  }
+
+  return tiles;
+}
+
+function getBotDistanceToPlayer(x, y) {
+  let bestDistance = Infinity;
+
+  for (let yy = 0; yy < H; yy++) {
+    for (let xx = 0; xx < W; xx++) {
+      if (map[yy][xx].owner !== "player") continue;
+
+      const distance =
+        Math.abs(x - xx) + Math.abs(y - yy);
+
+      if (distance < bestDistance) bestDistance = distance;
+    }
+  }
+
+  return bestDistance;
+}
+
+function updateBotStatus(bot) {
+  bot.alive = getBotLandCount(bot) > 0;
+  return bot.alive;
+}
+
+function botExpand(bot) {
+  if (!updateBotStatus(bot) || bot.army < 2) return;
+
+  const candidates = new Map();
+  const botTiles = getBotTiles(bot);
+
+  botTiles.forEach(tile => {
+    getNeighbors(tile.x, tile.y).forEach(([nx, ny]) => {
+      if (map[ny][nx].owner !== "neutral") return;
+
+      const key = nx + "," + ny;
+
+      if (!candidates.has(key)) {
+        candidates.set(key, { x: nx, y: ny });
+      }
+    });
+  });
+
+  const list = Array.from(candidates.values());
+  if (!list.length) return;
+
+  const scored = list.map(tile => {
+    const distance = getBotDistanceToPlayer(tile.x, tile.y);
+
+    return {
+      ...tile,
+      score: distance + Math.random() * 5
+    };
+  });
+
+  scored.sort((a, b) => a.score - b.score);
+
+  const target = scored[0];
 
   map[target.y][target.x].owner = bot.color;
-  bot.army = Math.max(0, bot.army - 2);
+  bot.army -= 2;
+
+  smoothMapCacheKey = "";
 }
 
 function botBuild(bot, type) {
-  const cost = type === "city" ? 200 : 300;
+  if (!updateBotStatus(bot)) return;
 
+  const cost = type === "city" ? 200 : 300;
   if (bot.gold < cost) return;
 
   const spots = [];
@@ -710,16 +1531,22 @@ function botBuild(bot, type) {
       if (
         map[y][x].owner === bot.color &&
         !map[y][x].city &&
-        !map[y][x].factory
+        !map[y][x].factory &&
+        !map[y][x].port &&
+        !map[y][x].defensePost
       ) {
-        spots.push({ x, y });
+        const distance = getBotDistanceToPlayer(x, y);
+        spots.push({ x, y, distance });
       }
     }
   }
 
   if (!spots.length) return;
 
-  const spot = spots[Math.floor(Math.random() * spots.length)];
+  spots.sort((a, b) => a.distance - b.distance);
+
+  const bestSpots = spots.slice(0, Math.min(8, spots.length));
+  const spot = bestSpots[Math.floor(Math.random() * bestSpots.length)];
 
   if (type === "city") {
     map[spot.y][spot.x].city = true;
@@ -730,65 +1557,160 @@ function botBuild(bot, type) {
   bot.gold -= cost;
 }
 
-function botAttack(bot) {
-  const threshold = {
-    easy: 20,
-    medium: 35,
-    hard: 60
-  }[aiDifficulty];
+function botRecruit(bot) {
+  if (!updateBotStatus(bot)) return;
+  if (bot.gold < 100) return;
 
-  if (player.army > threshold || bot.army < 20) return;
+  const recruitAmount = aiDifficulty === "hard" ? 45 : 30;
+
+  bot.gold -= 100;
+  bot.army += recruitAmount;
+}
+
+function botAttack(bot) {
+  if (!updateBotStatus(bot)) return;
+
+  const attackSettings = {
+    easy: {
+      chance: 0.30,
+      attacks: 1,
+      armyNeeded: 35
+    },
+    medium: {
+      chance: 0.65,
+      attacks: 2,
+      armyNeeded: 25
+    },
+    hard: {
+      chance: 0.90,
+      attacks: 3,
+      armyNeeded: 20
+    }
+  };
+
+  const settings = attackSettings[aiDifficulty] || attackSettings.medium;
+
+  if (bot.army < settings.armyNeeded) return;
+  if (Math.random() > settings.chance) return;
 
   const targets = [];
+  const botTiles = getBotTiles(bot);
+
+  botTiles.forEach(tile => {
+    getNeighbors(tile.x, tile.y).forEach(([nx, ny]) => {
+      if (
+        map[ny][nx].owner === "player" &&
+        !isProtectedByDefensePost(nx, ny)
+      ) {
+        const alreadyAdded = targets.some(
+          target => target.x === nx && target.y === ny
+        );
+
+        if (!alreadyAdded) {
+          let value = 0;
+
+          if (map[ny][nx].city) value += 5;
+          if (map[ny][nx].factory) value += 7;
+          if (map[ny][nx].port) value += 3;
+
+          value += Math.random() * 3;
+
+          targets.push({ x: nx, y: ny, value });
+        }
+      }
+    });
+  });
+
+  if (!targets.length) return;
+
+  targets.sort((a, b) => b.value - a.value);
+
+  let successfulAttacks = 0;
+
+  while (
+    successfulAttacks < settings.attacks &&
+    bot.army >= 20 &&
+    targets.length
+  ) {
+    const target = targets.shift();
+
+    if (map[target.y][target.x].owner !== "player") continue;
+    if (isProtectedByDefensePost(target.x, target.y)) continue;
+
+    map[target.y][target.x].owner = bot.color;
+
+    bot.army -= 20;
+    successfulAttacks++;
+
+    smoothMapCacheKey = "";
+  }
+}
+
+function botIncome(bot) {
+  if (!updateBotStatus(bot)) return;
+
+  let cityCount = 0;
+  let factoryCount = 0;
 
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       if (map[y][x].owner !== bot.color) continue;
 
-      getNeighbors(x, y).forEach(([nx, ny]) => {
-        if (map[ny][nx].owner === "player") {
-          targets.push({ x: nx, y: ny });
-        }
-      });
+      if (map[y][x].city) cityCount++;
+      if (map[y][x].factory) factoryCount++;
     }
   }
 
-  if (!targets.length) return;
+  let goldGain = 10 + cityCount * 20 + factoryCount * 35;
+  let armyGain = 5 + cityCount * 2 + factoryCount * 3;
 
-  const target = targets[Math.floor(Math.random() * targets.length)];
+  if (aiDifficulty === "easy") {
+    goldGain = 6 + cityCount * 12 + factoryCount * 20;
+    armyGain = 3 + cityCount + factoryCount;
+  }
 
-  map[target.y][target.x].owner = bot.color;
-  bot.army -= 20;
+  if (aiDifficulty === "hard") {
+    goldGain = 20 + cityCount * 30 + factoryCount * 50;
+    armyGain = 12 + cityCount * 4 + factoryCount * 5;
+  }
+
+  bot.gold += goldGain;
+  bot.army += armyGain;
 }
 
 function aiTurn() {
   if (!gameStarted || !startedNation) return;
 
   bots.forEach(bot => {
+    if (!updateBotStatus(bot)) return;
+
     let expansions = 1;
     let cityChance = 18;
     let factoryChance = 10;
-    let armyGain = 5;
-    let goldGain = 10;
+    let recruitChance = 20;
 
     if (aiDifficulty === "easy") {
       expansions = Math.random() < 0.5 ? 1 : 0;
       cityChance = 8;
       factoryChance = 3;
-      armyGain = 2;
-      goldGain = 5;
+      recruitChance = 10;
+    }
+
+    if (aiDifficulty === "medium") {
+      expansions = 2;
+      cityChance = 25;
+      factoryChance = 15;
+      recruitChance = 35;
     }
 
     if (aiDifficulty === "hard") {
-      expansions = 2;
-      cityChance = 35;
-      factoryChance = 22;
-      armyGain = 15;
-      goldGain = 20;
+      expansions = 3;
+      cityChance = 40;
+      factoryChance = 30;
+      recruitChance = 65;
     }
 
-    bot.army += armyGain;
-    bot.gold += goldGain;
+    botIncome(bot);
 
     for (let i = 0; i < expansions; i++) {
       botExpand(bot);
@@ -802,13 +1724,19 @@ function aiTurn() {
       botBuild(bot, "factory");
     }
 
+    if (Math.random() * 100 < recruitChance) {
+      botRecruit(bot);
+    }
+
     botAttack(bot);
   });
 
   redrawZoom();
 }
 
+// =====================================================
 // INCOME
+// =====================================================
 
 setInterval(() => {
   if (!gameStarted || !startedNation) return;
@@ -829,7 +1757,9 @@ setInterval(() => {
 
 setInterval(aiTurn, 3000);
 
+// =====================================================
 // BUTTONS
+// =====================================================
 
 function connectButton(id, action) {
   const button = document.getElementById(id);
@@ -860,7 +1790,34 @@ connectButton("buildFactory", () => {
   setMessage("FACTORY MODE: CLICK YOUR LAND TO BUILD!");
 });
 
+connectButton("buildPort", () => {
+  if (!startedNation) {
+    setMessage("FIRST CHOOSE YOUR STARTING LAND!");
+    return;
+  }
+
+  buildingMode = "port";
+  selectedShipTarget = null;
+  setMessage("PORT MODE: CLICK YOUR OWN COASTAL LAND TO BUILD!");
+});
+
+connectButton("buildDefense", () => {
+  if (!startedNation) {
+    setMessage("FIRST CHOOSE YOUR STARTING LAND!");
+    return;
+  }
+
+  buildingMode = "defense";
+  selectedShipTarget = null;
+
+  setMessage(
+    "DEFENSE MODE: CLICK YOUR LAND TO BUILD A DEFENSE POST!"
+  );
+});
+
+// =====================================================
 // KEYBOARD SHORTCUTS
+// =====================================================
 
 window.addEventListener("keydown", event => {
   if (!gameStarted) return;
@@ -889,9 +1846,36 @@ window.addEventListener("keydown", event => {
     buildingMode = "factory";
     setMessage("FACTORY MODE: CLICK YOUR LAND TO BUILD!");
   }
+
+  if (event.key === "3") {
+    if (!startedNation) {
+      setMessage("FIRST CHOOSE YOUR STARTING LAND!");
+      return;
+    }
+
+    buildingMode = "port";
+    selectedShipTarget = null;
+    setMessage("PORT MODE: CLICK YOUR OWN COASTAL LAND TO BUILD!");
+  }
+
+  if (event.key === "4") {
+    if (!startedNation) {
+      setMessage("FIRST CHOOSE YOUR STARTING LAND!");
+      return;
+    }
+
+    buildingMode = "defense";
+    selectedShipTarget = null;
+
+    setMessage(
+      "DEFENSE MODE: CLICK YOUR LAND TO BUILD A DEFENSE POST!"
+    );
+  }
 });
 
+// =====================================================
 // MAP CLICK
+// =====================================================
 
 gameCanvas.addEventListener("contextmenu", event => {
   event.preventDefault();
@@ -899,7 +1883,6 @@ gameCanvas.addEventListener("contextmenu", event => {
   if (!gameStarted || !startedNation) return;
 
   const { x, y } = mouseTile(event);
-
   if (!valid(x, y)) return;
 
   if (
@@ -908,7 +1891,7 @@ gameCanvas.addEventListener("contextmenu", event => {
   ) {
     selectedShipTarget = { x, y };
 
-    setMessage("SHIP TARGET SELECTED!");
+    setMessage("SHIP TARGET SELECTED! NOW CLICK ONE OF YOUR PORTS.");
     redrawZoom();
   }
 });
@@ -917,7 +1900,6 @@ gameCanvas.addEventListener("click", event => {
   if (!gameStarted) return;
 
   const { x, y } = mouseTile(event);
-
   if (!valid(x, y)) return;
 
   if (!startedNation) {
@@ -935,7 +1917,17 @@ gameCanvas.addEventListener("click", event => {
     return;
   }
 
-  if (selectedShipTarget && map[y][x].owner === "player") {
+  if (buildingMode === "port") {
+    buildPort(x, y);
+    return;
+  }
+
+  if (buildingMode === "defense") {
+    buildDefensePost(x, y);
+    return;
+  }
+
+  if (selectedShipTarget && map[y][x].port) {
     sendShip(x, y);
     return;
   }
@@ -948,7 +1940,9 @@ gameCanvas.addEventListener("click", event => {
   attackTile(x, y);
 });
 
+// =====================================================
 // MIDDLE MOUSE DRAG
+// =====================================================
 
 gameCanvas.addEventListener("mousedown", event => {
   if (event.button === 1) {
@@ -977,7 +1971,9 @@ gameCanvas.addEventListener("mousemove", event => {
   redrawZoom();
 });
 
+// =====================================================
 // RESIZE
+// =====================================================
 
 window.addEventListener("resize", () => {
   if (gameStarted) {
@@ -987,19 +1983,9 @@ window.addEventListener("resize", () => {
   }
 });
 
-// INITIALIZATION
-
-resizeCanvas();
-
-lobby.style.display = "flex";
-difficultyMenu.style.display = "none";
-
-gameUI.style.display = "none";
-bottomBar.style.display = "none";
-
-updateStats();
-
+// =====================================================
 // TOP-RIGHT GAME CONTROL PANEL
+// =====================================================
 
 (function addTopRightControls() {
   const panel = document.createElement("div");
@@ -1162,7 +2148,9 @@ updateStats();
   });
 })();
 
+// =====================================================
 // LEADERBOARD WITH CHANGEABLE NAME
+// =====================================================
 
 (function addLeaderboard() {
   const leaderboard = document.createElement("div");
@@ -1235,9 +2223,7 @@ updateStats();
       cursor: pointer;
     }
 
-    #leaderboard button:hover {
-      background: #287dcc;
-    }
+    #leaderboard button:hover { background: #287dcc; }
 
     #leaderboardContent {
       max-height: calc(45vh - 43px);
@@ -1298,9 +2284,7 @@ updateStats();
         width: calc(100vw - 10px);
       }
 
-      #leaderboard table {
-        font-size: 10px;
-      }
+      #leaderboard table { font-size: 10px; }
 
       #leaderboard th,
       #leaderboard td {
@@ -1485,7 +2469,9 @@ updateStats();
   setInterval(updateLeaderboard, 1000);
 })();
 
+// =====================================================
 // PLAYER NAME SYSTEM
+// =====================================================
 
 const playerNameInput = document.getElementById("playerNameInput");
 const savePlayerNameButton = document.getElementById("savePlayerName");
@@ -1515,7 +2501,9 @@ if (savePlayerNameButton) {
   });
 }
 
+// =====================================================
 // FIREBASE
+// =====================================================
 
 const firebaseConfig = {
   apiKey: "AIzaSyCxP05nyB-MBIq1MWNVkdV96XE1aIVqnWk",
@@ -1543,7 +2531,9 @@ auth.signInAnonymously()
     alert("FIREBASE ERROR: " + error.message);
   });
 
+// =====================================================
 // MULTIPLAYER MENU
+// =====================================================
 
 document.getElementById("multiplayer").onclick = function () {
   showMenu(multiplayerMenu);
@@ -1623,8 +2613,6 @@ document.getElementById("readyButton").onclick = function () {
   this.textContent = isReady ? "NOT READY" : "READY";
 };
 
-// FIXED START GAME BUTTON
-
 document.getElementById("startRoom").onclick = function () {
   if (!currentRoomCode) {
     lobbyMessage.textContent = "CREATE A ROOM FIRST!";
@@ -1637,9 +2625,6 @@ document.getElementById("startRoom").onclick = function () {
   }
 
   lobbyMessage.textContent = "";
-
-  // Start the existing game using medium difficulty.
-  // This also activates the timer and leaderboard.
   startGame("medium");
 };
 
@@ -1650,9 +2635,10 @@ document.getElementById("leaveRoom").onclick = function () {
   showMenu(multiplayerMenu);
   lobbyMessage.textContent = "";
 };
-// ===================================
-// WORLD / CONTINENTS / ISLANDS UPDATE
-// ===================================
+
+// =====================================================
+// WORLD / CONTINENTS / ISLANDS
+// =====================================================
 
 function isLandAt(nx, ny, mode) {
   const noise =
@@ -1714,84 +2700,10 @@ function isLandAt(nx, ny, mode) {
   return false;
 }
 
-// ეს ფუნქცია ძველ generateMap-ს ჩაანაცვლებს
-function generateMap() {
-  map = [];
-  cities = [];
-  factories = [];
-  ships = [];
-  bots = [];
+// =====================================================
+// MAP PREVIEWS - SHARP, NO BLUR
+// =====================================================
 
-  const mode = selectedMap || "world";
-
-  for (let y = 0; y < H; y++) {
-    map[y] = [];
-
-    for (let x = 0; x < W; x++) {
-      const nx = (x + 0.5) / W;
-      const ny = (y + 0.5) / H;
-
-      const land = isLandAt(nx, ny, mode);
-
-      map[y][x] = {
-        owner: land ? "neutral" : "sea",
-        city: false,
-        factory: false
-      };
-    }
-  }
-}
-
-// ბოტების განთავსება ახლომდებარე ხმელეთზე
-function createBots() {
-  const positions = [
-    [15, 12],
-    [80, 12],
-    [15, 45],
-    [80, 45],
-    [50, 8]
-  ];
-
-  positions.forEach((pos, i) => {
-    const bot = {
-      color: botColors[i],
-      army: 100,
-      gold: 300,
-      alive: true
-    };
-
-    bots.push(bot);
-
-    let bestTile = null;
-    let bestDistance = Infinity;
-
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        if (map[y][x].owner !== "neutral") continue;
-
-        const distance =
-          Math.abs(x - pos[0]) + Math.abs(y - pos[1]);
-
-        if (distance < bestDistance) {
-          bestDistance = distance;
-          bestTile = { x, y };
-        }
-      }
-    }
-
-    if (!bestTile) return;
-
-    for (let y = bestTile.y - 1; y <= bestTile.y + 1; y++) {
-      for (let x = bestTile.x - 1; x <= bestTile.x + 1; x++) {
-        if (valid(x, y) && map[y][x].owner === "neutral") {
-          map[y][x].owner = bot.color;
-        }
-      }
-    }
-  });
-}
-
-// რუკების პატარა ნახვები და არჩევა
 (function setupMapPreviews() {
   const cards = document.querySelectorAll(".map-card");
 
@@ -1811,7 +2723,7 @@ function createBots() {
       margin: 8px auto;
       border-radius: 7px;
       background: #183452;
-      image-rendering: pixelated;
+      image-rendering: auto;
     }
 
     .map-card.selected {
@@ -1838,14 +2750,17 @@ function createBots() {
   function drawPreview(canvas, mode) {
     const previewCtx = canvas.getContext("2d");
 
-    canvas.width = 180;
-    canvas.height = 105;
+    const previewWidth = 360;
+    const previewHeight = 210;
+
+    canvas.width = previewWidth;
+    canvas.height = previewHeight;
 
     previewCtx.fillStyle = "#183452";
-    previewCtx.fillRect(0, 0, 180, 105);
+    previewCtx.fillRect(0, 0, previewWidth, previewHeight);
 
-    const cols = 60;
-    const rows = 35;
+    const cols = previewWidth;
+    const rows = previewHeight;
 
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
@@ -1854,12 +2769,7 @@ function createBots() {
 
         if (isLandAt(nx, ny, mode)) {
           previewCtx.fillStyle = "#778568";
-          previewCtx.fillRect(
-            x * 3,
-            y * 3,
-            3,
-            3
-          );
+          previewCtx.fillRect(x, y, 1, 1);
         }
       }
     }
@@ -1867,7 +2777,6 @@ function createBots() {
 
   cards.forEach(card => {
     const mode = card.dataset.map;
-
     if (!mode) return;
 
     const canvas = document.createElement("canvas");
@@ -1906,3 +2815,516 @@ function createBots() {
     defaultCard.classList.add("selected");
   }
 })();
+
+// =====================================================
+// ALLIANCE SYSTEM
+// =====================================================
+
+(function addAllianceSystem() {
+  const botNames = [
+    "AnonOmen5",
+    "CoolName",
+    "JacquesPasD",
+    "goy",
+    "Larry"
+  ];
+
+  const panel = document.createElement("div");
+  panel.id = "alliancePanel";
+
+  panel.innerHTML = `
+    <div id="allianceHeader">
+      <span>🤝 DIPLOMACY</span>
+      <button id="allianceToggle" type="button">−</button>
+    </div>
+
+    <div id="allianceContent">
+      <div class="allianceLabel">SELECT A NATION</div>
+      <select id="allianceBotSelect"></select>
+
+      <button id="requestAlliance" type="button">
+        REQUEST ALLIANCE
+      </button>
+
+      <div id="allianceStatus">
+        Choose a bot to request an alliance.
+      </div>
+
+      <div id="allianceList"></div>
+    </div>
+  `;
+
+  const style = document.createElement("style");
+
+  style.textContent = `
+    #alliancePanel {
+      position: fixed;
+      left: 10px;
+      top: 55px;
+      width: 220px;
+      z-index: 9998;
+      display: none;
+      overflow: hidden;
+      color: #f2f5fa;
+      background: #202d3d;
+      border: 1px solid #40536a;
+      border-radius: 8px;
+      box-shadow: 0 4px 15px rgba(0,0,0,.35);
+      font-family: Arial, sans-serif;
+    }
+
+    #allianceHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 11px;
+      background: #26394e;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    #allianceToggle {
+      width: 25px;
+      height: 24px;
+      border: 0;
+      border-radius: 5px;
+      color: white;
+      background: #40536a;
+      cursor: pointer;
+    }
+
+    #allianceContent {
+      padding: 10px;
+    }
+
+    .allianceLabel {
+      margin-bottom: 6px;
+      color: #b9cce0;
+      font-size: 11px;
+      font-weight: bold;
+    }
+
+    #allianceBotSelect {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #50677e;
+      border-radius: 5px;
+      color: white;
+      background: #172536;
+      outline: none;
+    }
+
+    #requestAlliance {
+      width: 100%;
+      margin-top: 8px;
+      padding: 9px 6px;
+      border: 1px solid #55bd91;
+      border-radius: 5px;
+      color: white;
+      background: linear-gradient(135deg, #267b5c, #194b3b);
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #requestAlliance:hover {
+      background: #27845f;
+    }
+
+    #allianceStatus {
+      margin-top: 9px;
+      padding: 8px;
+      border-radius: 5px;
+      color: #d8e6f3;
+      background: #172536;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    #allianceList {
+      display: grid;
+      gap: 5px;
+      margin-top: 9px;
+    }
+
+    .allianceItem {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px;
+      border-radius: 4px;
+      background: rgba(255,255,255,.05);
+      font-size: 11px;
+    }
+
+    .allianceDot {
+      width: 9px;
+      height: 9px;
+      flex-shrink: 0;
+      border-radius: 50%;
+    }
+
+    .allianceState {
+      margin-left: auto;
+      font-weight: bold;
+    }
+
+    @media (max-width: 600px) {
+      #alliancePanel {
+        top: 52px;
+        left: 5px;
+        width: 190px;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+  document.body.appendChild(panel);
+
+  const select = document.getElementById("allianceBotSelect");
+  const status = document.getElementById("allianceStatus");
+  const list = document.getElementById("allianceList");
+  const requestButton = document.getElementById("requestAlliance");
+
+  function getPlayerLandCount() {
+    let count = 0;
+
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (map[y][x].owner === "player") count++;
+      }
+    }
+
+    return count;
+  }
+
+  function getBotBuildingCount(bot) {
+    let count = 0;
+
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (map[y][x].owner !== bot.color) continue;
+
+        if (map[y][x].city) count++;
+        if (map[y][x].factory) count++;
+        if (map[y][x].port) count++;
+        if (map[y][x].defensePost) count++;
+      }
+    }
+
+    return count;
+  }
+
+  function getPlayerBuildingCount() {
+    let count = 0;
+
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (map[y][x].owner !== "player") continue;
+
+        if (map[y][x].city) count++;
+        if (map[y][x].factory) count++;
+        if (map[y][x].port) count++;
+        if (map[y][x].defensePost) count++;
+      }
+    }
+
+    return count;
+  }
+
+  function getPlayerStrength() {
+    return (
+      player.army +
+      player.gold * 0.25 +
+      getPlayerLandCount() * 3 +
+      getPlayerBuildingCount() * 20
+    );
+  }
+
+  function getBotStrength(bot) {
+    return (
+      bot.army +
+      bot.gold * 0.25 +
+      getBotLandCount(bot) * 3 +
+      getBotBuildingCount(bot) * 20
+    );
+  }
+
+  function getAcceptanceChance(playerStrength, botStrength) {
+    const ratio = playerStrength / Math.max(1, botStrength);
+
+    if (ratio >= 1.5) return 0.90;
+    if (ratio >= 1.2) return 0.75;
+    if (ratio >= 1.0) return 0.60;
+    if (ratio >= 0.8) return 0.35;
+
+    return 0.10;
+  }
+
+  function refreshAllianceUI() {
+    if (!select || !list) return;
+
+    const previousValue = select.value;
+
+    select.innerHTML = "";
+
+    bots.forEach((bot, index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+
+      const name = botNames[index] || "BOT " + (index + 1);
+
+      let state = "NEUTRAL";
+
+      if (!bot.alive) state = "DEFEATED";
+      else if (bot.angry) state = "ANGRY";
+      else if (bot.allied) state = "ALLY";
+
+      option.textContent = name + " — " + state;
+      select.appendChild(option);
+    });
+
+    if (
+      previousValue !== "" &&
+      Number(previousValue) < bots.length
+    ) {
+      select.value = previousValue;
+    }
+
+    list.innerHTML = "";
+
+    bots.forEach((bot, index) => {
+      const item = document.createElement("div");
+      item.className = "allianceItem";
+
+      const dot = document.createElement("span");
+      dot.className = "allianceDot";
+      dot.style.background = bot.color;
+
+      const name = document.createElement("span");
+      name.textContent = botNames[index] || "BOT " + (index + 1);
+
+      const state = document.createElement("span");
+      state.className = "allianceState";
+
+      if (!bot.alive) {
+        state.textContent = "DEFEATED";
+        state.style.color = "#999";
+      } else if (bot.angry) {
+        state.textContent = "ANGRY";
+        state.style.color = "#ff7777";
+      } else if (bot.allied) {
+        state.textContent = "ALLY";
+        state.style.color = "#65e5a5";
+      } else {
+        state.textContent = "NEUTRAL";
+        state.style.color = "#d5dce5";
+      }
+
+      item.appendChild(dot);
+      item.appendChild(name);
+      item.appendChild(state);
+
+      list.appendChild(item);
+    });
+  }
+
+  function requestAlliance() {
+    if (!gameStarted || !startedNation) {
+      status.textContent = "START YOUR NATION FIRST!";
+      return;
+    }
+
+    const index = Number(select.value);
+    const bot = bots[index];
+
+    if (!bot) {
+      status.textContent = "SELECT A NATION FIRST.";
+      return;
+    }
+
+    const name = botNames[index] || "BOT " + (index + 1);
+
+    if (!bot.alive) {
+      status.textContent = name + " has been defeated.";
+      return;
+    }
+
+    if (bot.angry) {
+      status.textContent =
+        name + " is angry with you and refuses an alliance!";
+      return;
+    }
+
+    if (bot.allied) {
+      status.textContent = name + " is already your ally!";
+      return;
+    }
+
+    const playerStrength = getPlayerStrength();
+    const botStrength = getBotStrength(bot);
+
+    const chance = getAcceptanceChance(
+      playerStrength,
+      botStrength
+    );
+
+    const accepted = Math.random() < chance;
+
+    if (accepted) {
+      bot.allied = true;
+
+      status.textContent =
+        name + " ACCEPTED your alliance! They will not attack you.";
+    } else {
+      status.textContent =
+        name + " REJECTED your alliance request. Try again later.";
+    }
+
+    refreshAllianceUI();
+  }
+
+  function makeBotAngry(owner) {
+    const bot = bots.find(item => item.color === owner);
+
+    if (!bot) return;
+
+    bot.angry = true;
+    bot.allied = false;
+
+    status.textContent =
+      "You attacked " +
+      (botNames[bots.indexOf(bot)] || "a bot") +
+      "! They are now angry and will reject alliances.";
+
+    refreshAllianceUI();
+  }
+
+  window.makeBotAngry = makeBotAngry;
+  window.refreshAllianceUI = refreshAllianceUI;
+
+  requestButton.addEventListener("click", requestAlliance);
+
+  document.getElementById("allianceToggle").addEventListener("click", () => {
+    const content = document.getElementById("allianceContent");
+    const button = document.getElementById("allianceToggle");
+
+    const hidden = content.style.display === "none";
+
+    content.style.display = hidden ? "block" : "none";
+    button.textContent = hidden ? "−" : "+";
+  });
+
+  const previousStartGame = startGame;
+
+  startGame = function(difficulty) {
+    previousStartGame(difficulty);
+
+    panel.style.display = "block";
+    status.textContent = "Choose a bot to request an alliance.";
+
+    refreshAllianceUI();
+  };
+})();
+
+// =====================================================
+// ALLIANCE ATTACK CONNECTIONS
+// =====================================================
+
+// If the player captures bot territory, that bot becomes angry.
+const originalAttackTile = attackTile;
+
+attackTile = function(x, y) {
+  if (!valid(x, y)) {
+    originalAttackTile(x, y);
+    return;
+  }
+
+  const targetOwner = map[y][x].owner;
+
+  originalAttackTile(x, y);
+
+  if (
+    targetOwner !== "player" &&
+    targetOwner !== "neutral" &&
+    targetOwner !== "sea" &&
+    map[y][x].owner === "player"
+  ) {
+    if (window.makeBotAngry) {
+      window.makeBotAngry(targetOwner);
+    }
+  }
+};
+
+// Attack-all also makes every attacked bot angry.
+const originalAttackAllBots = attackAllBots;
+
+attackAllBots = function() {
+  const previousCounts = new Map();
+
+  bots.forEach(bot => {
+    previousCounts.set(bot.color, getBotLandCount(bot));
+  });
+
+  originalAttackAllBots();
+
+  bots.forEach(bot => {
+    const before = previousCounts.get(bot.color) || 0;
+    const after = getBotLandCount(bot);
+
+    if (after < before && window.makeBotAngry) {
+      window.makeBotAngry(bot.color);
+    }
+  });
+
+  if (window.refreshAllianceUI) {
+    window.refreshAllianceUI();
+  }
+};
+
+// Sending a ship against bot land counts as an attack.
+const originalSendShip = sendShip;
+
+sendShip = function(x, y) {
+  const target = selectedShipTarget;
+
+  if (!target || !valid(target.x, target.y)) {
+    originalSendShip(x, y);
+    return;
+  }
+
+  const targetOwner = map[target.y][target.x].owner;
+
+  originalSendShip(x, y);
+
+  if (
+    targetOwner !== "neutral" &&
+    targetOwner !== "sea" &&
+    targetOwner !== "player" &&
+    window.makeBotAngry
+  ) {
+    window.makeBotAngry(targetOwner);
+  }
+};
+
+// Allied bots will not attack the player.
+const originalBotAttack = botAttack;
+
+botAttack = function(bot) {
+  if (bot.allied) return;
+
+  originalBotAttack(bot);
+};
+
+// =====================================================
+// INITIALIZATION
+// =====================================================
+
+resizeCanvas();
+
+lobby.style.display = "flex";
+difficultyMenu.style.display = "none";
+
+gameUI.style.display = "none";
+bottomBar.style.display = "none";
+
+updateStats();
