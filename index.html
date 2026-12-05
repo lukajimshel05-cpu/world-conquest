@@ -1,125 +1,2231 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ka">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>WORLD CONQUEST</title>
+  <title>Chess</title>
+  <style>
+    * { box-sizing: border-box; }
 
-  <link rel="stylesheet" href="./style.css">
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      background: linear-gradient(135deg, #0b1626, #16314f, #0d2038, #1b3a5e);
+      background-size: 400% 400%;
+      animation: bgMove 18s ease infinite;
+    }
+    @keyframes bgMove {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* LOBBY + SHOP SIDE BY SIDE */
+    #lobby {
+      width: auto;
+      max-width: 96vw;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+    }
+
+    .panel {
+      width: 380px;
+      flex: 0 0 380px;
+      padding: 40px 30px 30px;
+      text-align: center;
+      background: rgba(10, 22, 38, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(120, 170, 220, 0.25);
+      border-radius: 20px;
+      box-shadow: 0 25px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .logo {
+      font-size: 68px;
+      line-height: 1;
+      filter: drop-shadow(0 6px 14px rgba(80, 160, 255, 0.55));
+      animation: float 3.5s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+    .panel h1 {
+      margin: 10px 0 30px;
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: 8px;
+      background: linear-gradient(90deg, #ffffff, #8fc7ff, #ffffff);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .panel h2 {
+      margin: 0 0 22px;
+      font-size: 14px;
+      letter-spacing: 4px;
+      color: #9fc4ea;
+    }
+
+    .menu-btn {
+      position: relative;
+      display: block;
+      width: 100%;
+      padding: 17px;
+      margin-bottom: 14px;
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      cursor: pointer;
+      overflow: hidden;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
+    }
+    .menu-btn::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -80%;
+      width: 50%;
+      height: 100%;
+      background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+      transform: skewX(-20deg);
+      transition: left 0.5s;
+    }
+    .menu-btn:hover:not(:disabled) {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      filter: brightness(1.08);
+    }
+    .menu-btn:hover:not(:disabled)::after { left: 130%; }
+    .menu-btn:active:not(:disabled) { transform: translateY(0); }
+    .menu-btn:disabled { opacity: 0.65; cursor: wait; }
+
+    .green  { background: linear-gradient(135deg, #43c466, #1f8a3d); }
+    .orange { background: linear-gradient(135deg, #f0b13c, #c27a10); }
+    .red    { background: linear-gradient(135deg, #ea5149, #a82620); }
+    .gray   { background: linear-gradient(135deg, #3b4a5e, #27323f); border: 1px solid #596a7c; }
+
+    .soon {
+      background: rgba(30, 44, 62, 0.7);
+      border: 1px dashed #4a6079;
+      color: #7d92a9;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .soon small {
+      display: block;
+      margin-top: 5px;
+      font-size: 10px;
+      letter-spacing: 4px;
+      color: #ffd45c;
+    }
+    #onlineStatus {
+      min-height: 18px;
+      margin: 4px 0 0;
+      color: #9fc4ea;
+      font-size: 12px;
+      letter-spacing: 1px;
+      overflow-wrap: anywhere;
+    }
+
+    /* PLAYER NAME */
+    .name-box {
+      margin: 16px 0 0;
+      padding: 14px;
+      border: 1px solid rgba(120,170,220,0.3);
+      border-radius: 12px;
+      background: rgba(30,50,75,0.55);
+    }
+    #playerNameLabel {
+      margin-bottom: 10px;
+      color: #9fc4ea;
+      font-size: 13px;
+      letter-spacing: 1px;
+      overflow-wrap: anywhere;
+    }
+    .name-change-btn {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid #596a7c;
+      border-radius: 9px;
+      background: linear-gradient(135deg,#3b4a5e,#27323f);
+      color: white;
+      font-weight: 700;
+      letter-spacing: 2px;
+      cursor: pointer;
+    }
+    .name-change-btn:hover { filter: brightness(1.2); }
+
+    /* SHOP - SEPARATE RIGHT PANEL */
+    #shopMenu {
+      display: none;
+      width: 380px;
+      max-width: 45vw;
+      max-height: 85vh;
+      overflow-y: auto;
+      flex: 0 0 380px;
+      margin: 0;
+      padding: 25px;
+      text-align: center;
+      background: rgba(10,22,38,.9);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(120,170,220,.25);
+      border-radius: 20px;
+      box-shadow: 0 25px 70px rgba(0,0,0,.55);
+    }
+    .shop-title {
+      color: #ffd45c;
+      font-size: 23px;
+      letter-spacing: 4px;
+      margin: 0 0 8px;
+    }
+    .shop-subtitle {
+      color: #9fc4ea;
+      font-size: 11px;
+      letter-spacing: 1px;
+      margin-bottom: 18px;
+    }
+    .skin-card {
+      padding: 13px;
+      margin-bottom: 12px;
+      border: 1px solid rgba(120,170,220,.3);
+      border-radius: 13px;
+      background: rgba(30,50,75,.65);
+    }
+    .skin-name {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      margin-bottom: 5px;
+    }
+    .skin-price {
+      color: #ffd45c;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    .skin-preview {
+      font-size: 35px;
+      margin: 5px 0 10px;
+    }
+    .skin-action {
+      width: 100%;
+      padding: 11px;
+      border: 0;
+      border-radius: 9px;
+      color: white;
+      font-weight: 800;
+      letter-spacing: 1px;
+      cursor: pointer;
+      background: linear-gradient(135deg,#2c78bd,#17466f);
+    }
+    .skin-action:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+    }
+    .skin-gold {
+      color: #ffd700;
+      text-shadow: 0 0 10px #ffb700;
+    }
+    .skin-ice {
+      color: #8eeaff;
+      text-shadow: 0 0 12px #45cfff;
+    }
+    .skin-neon {
+      color: #d65cff;
+      text-shadow: 0 0 12px #c000ff;
+    }
+
+    /* PIECE SKINS */
+    .piece-gold {
+      filter: sepia(1) saturate(4) hue-rotate(5deg)
+        drop-shadow(0 0 5px #ffc400) !important;
+    }
+    .piece-ice {
+      filter: sepia(1) saturate(3) hue-rotate(155deg)
+        drop-shadow(0 0 6px #55dfff) !important;
+    }
+    .piece-neon {
+      filter: hue-rotate(245deg) saturate(3)
+        drop-shadow(0 0 7px #c000ff) !important;
+    }
+    .piece-rainbow {
+      animation: rainbowGlow 2s linear infinite;
+    }
+    @keyframes rainbowGlow {
+      0% { filter: hue-rotate(0deg) drop-shadow(0 0 7px red); }
+      25% { filter: hue-rotate(90deg) drop-shadow(0 0 7px yellow); }
+      50% { filter: hue-rotate(180deg) drop-shadow(0 0 7px cyan); }
+      75% { filter: hue-rotate(270deg) drop-shadow(0 0 7px magenta); }
+      100% { filter: hue-rotate(360deg) drop-shadow(0 0 7px red); }
+    }
+
+    /* GAME */
+    #game {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      padding: 16px;
+    }
+    #status {
+      min-height: 40px;
+      padding: 10px 24px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-align: center;
+      background: rgba(10, 22, 38, 0.8);
+      border: 1px solid rgba(120, 170, 220, 0.3);
+      border-radius: 999px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    #board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      width: min(92vw, 500px);
+      border: 8px solid #1c3a5c;
+      border-radius: 14px;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6), 0 0 0 2px rgba(120, 170, 220, 0.25);
+    }
+    .sq {
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      font-size: 36px;
+      transition: filter 0.1s;
+    }
+    .sq:hover { filter: brightness(1.1); }
+    .light { background: #eef3fb; }
+    .dark { background: #4b8be8; }
+    .sq img {
+      width: 88%;
+      height: 88%;
+      object-fit: contain;
+      pointer-events: none;
+      filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35));
+    }
+
+    .sel { background: #f7e26b !important; box-shadow: inset 0 0 14px rgba(255, 190, 0, 0.7); }
+    .check { background-image: radial-gradient(circle, #ff3b3b 25%, rgba(255, 59, 59, 0) 75%); }
+    .hint { background-image: radial-gradient(circle, rgba(20, 40, 70, 0.4) 20%, transparent 22%); }
+    .hint.cap {
+      background-image: none;
+      box-shadow: inset 0 0 0 5px rgba(230, 60, 60, 0.8);
+    }
+
+    .controls { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .small-btn {
+      padding: 12px 22px;
+      border: 1px solid rgba(120, 170, 220, 0.4);
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2c5b8a, #1a3a5c);
+      color: #fff;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s, filter 0.15s;
+    }
+    .small-btn:hover { transform: translateY(-2px); filter: brightness(1.15); }
+
+    /* GIVE UP BUTTON */
+    #giveUp {
+      display: none;
+      background: linear-gradient(135deg, #ed514a, #a82020);
+      border: 1px solid rgba(255, 170, 170, 0.5);
+    }
+    #giveUp:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    @media (max-width: 800px) {
+      body {
+        padding: 20px 0;
+      }
+
+      #lobby {
+        flex-direction: column;
+        width: 96vw;
+        max-width: 96vw;
+        gap: 18px;
+      }
+
+      #lobby > .panel,
+      #shopMenu {
+        width: min(380px, 94vw);
+        max-width: 94vw;
+        flex: none;
+      }
+
+      #shopMenu {
+        max-height: none;
+      }
+    }
+
+    @media (max-width: 700px) {
+      #lobby { margin: auto; }
+      #lobby > div[style*="position:fixed"] { display: none; }
+      #game { width: 100%; padding: 8px; }
+      #board { width: min(96vw, 500px); }
+      #status { max-width: 96vw; font-size: 12px; }
+    }
+  </style>
 </head>
 <body>
 
-<div id="lobby" class="lobby">
+  <div id="lobby">
+    <div class="panel">
+      <div class="logo">♟</div>
+      <h1>CHESS</h1>
 
-  <!-- YOUTUBE FOLLOW BOX -->
-  <div class="youtube-follow">
-    <h3>FOLLOW US IN YOUTUBE</h3>
-    <a href="https://www.youtube.com/@karaqqa" target="_blank" rel="noopener noreferrer">
-      <span class="youtube-icon">▶</span>
-      <span class="youtube-text">SUBSCRIBE</span>
-    </a>
-    <p>youtube.com/@karaqqa</p>
-  </div>
+      <div id="coinBalance" style="
+        display:flex; align-items:center; justify-content:center; gap:9px;
+        width:fit-content; max-width:100%; margin:0 auto 22px; padding:11px 17px;
+        border:1px solid rgba(255,210,80,.55); border-radius:14px;
+        background:linear-gradient(135deg,rgba(255,190,40,.18),rgba(255,145,20,.08));
+        color:#ffd45c; font-size:17px; font-weight:800; letter-spacing:.5px;
+        box-shadow:0 6px 20px rgba(255,180,30,.10);
+      ">
+        <span style="font-size:23px">🪙</span>
+        <span id="coinAmount">0</span> KARAQA COINS
+      </div>
 
-  <div class="lobby-panel">
-    <div class="game-logo">🌍</div>
-    <h1>WORLD CONQUEST</h1>
-    <p class="subtitle">BUILD YOUR EMPIRE • CONQUER THE WORLD</p>
+      <!-- SHOP BUTTON -->
+      <button id="btnShop" class="menu-btn orange">🛒 SHOP</button>
 
-    <div id="mainMenuView">
-      <h2>MAIN MENU</h2>
-      <div class="menu-buttons">
-        <button id="singleplayer">SINGLEPLAYER</button>
-        <button id="multiplayer">MULTIPLAYER</button>
-        <button id="settings">SETTINGS</button>
+      <div id="mainMenu">
+        <button id="btnBot" class="menu-btn green">PLAY WITH BOT</button>
+        <button id="btnPlayer" class="menu-btn orange">PLAY ONLINE</button>
+        <div id="onlineStatus" aria-live="polite"></div>
+
+        <div class="name-box">
+          <div id="playerNameLabel">PLAYER: მოთამაშე</div>
+          <button id="btnChangeName" class="name-change-btn">CHANGE NAME</button>
+        </div>
+      </div>
+
+      <div id="diffMenu" style="display:none">
+        <h2>SELECT DIFFICULTY</h2>
+        <button id="btnEasy" class="menu-btn green">EASY</button>
+        <button id="btnMedium" class="menu-btn orange">MEDIUM</button>
+        <button id="btnHard" class="menu-btn red">HARD</button>
+        <button id="btnBack" class="menu-btn gray">BACK</button>
       </div>
     </div>
 
-    <div id="difficultyMenu">
-      <h2>SELECT DIFFICULTY</h2>
-      <button id="easy">EASY</button>
-      <button id="medium">MEDIUM</button>
-      <button id="hard">HARD</button>
-      <button id="back">BACK</button>
-    </div>
+    <!-- SHOP MENU - RIGHT SIDE OF LOBBY -->
+    <div id="shopMenu">
+      <h2 class="shop-title">CHESS SHOP</h2>
+      <div class="shop-subtitle">BUY AND SELECT YOUR PIECE SKINS</div>
 
-    <div id="multiplayerMenu" style="display:none">
-      <h2>SELECT MAP</h2>
+      <div class="skin-card">
+        <div class="skin-name">CLASSIC</div>
+        <div class="skin-preview">♟ ♞ ♜</div>
+        <div class="skin-price">FREE</div>
+        <button class="skin-action" id="skinClassic">SELECT</button>
+      </div>
 
-      <div class="map-options">
-        <button class="map-card selected" data-map="world">
-          🌍<br>WORLD
-        </button>
-        <button class="map-card" data-map="continents">
-          🗺️<br>CONTINENTS
-        </button>
-        <button class="map-card" data-map="islands">
-          🏝️<br>ISLANDS
+      <div class="skin-card">
+        <div class="skin-name skin-gold">GOLD</div>
+        <div class="skin-preview skin-gold">♟ ♞ ♜</div>
+        <div class="skin-price">🪙 300 COINS</div>
+        <button class="skin-action" id="skinGold">BUY</button>
+      </div>
+
+      <div class="skin-card">
+        <div class="skin-name skin-ice">ICE</div>
+        <div class="skin-preview skin-ice">♟ ♞ ♜</div>
+        <div class="skin-price">🪙 500 COINS</div>
+        <button class="skin-action" id="skinIce">BUY</button>
+      </div>
+
+      <div class="skin-card">
+        <div class="skin-name skin-neon">NEON</div>
+        <div class="skin-preview skin-neon">♟ ♞ ♜</div>
+        <div class="skin-price">🪙 700 COINS</div>
+        <button class="skin-action" id="skinNeon">BUY</button>
+      </div>
+
+      <div class="skin-card">
+        <div class="skin-name">🌈 RAINBOW</div>
+        <div class="skin-preview piece-rainbow">♟ ♞ ♜</div>
+        <div class="skin-price">$2.00 — REAL MONEY</div>
+        <button class="skin-action" id="skinRainbow">
+          PAYMENT NOT SET UP YET
         </button>
       </div>
 
-      <button id="createRoom">CREATE ROOM</button>
-
-      <h2>JOIN ROOM</h2>
-      <input id="roomCodeInput" maxlength="6" placeholder="ENTER ROOM CODE">
-      <button id="joinRoom">JOIN ROOM</button>
-      <button id="multiBack">BACK</button>
+      <button id="btnShopBack" class="menu-btn gray">BACK</button>
     </div>
 
-    <div id="roomLobby" style="display:none">
-      <h2>ROOM LOBBY</h2>
-      <p>ROOM CODE</p>
-      <div id="roomCodeDisplay">------</div>
-      <p id="selectedMapText">MAP: WORLD</p>
-      <h3>PLAYERS</h3>
-      <div id="roomPlayers"></div>
-      <button id="readyButton">READY</button>
-      <button id="startRoom">START GAME</button>
-      <button id="leaveRoom">LEAVE ROOM</button>
-    </div>
+    <!-- YOUTUBE + DISCORD -->
+    <div style="position:fixed; top:50%; left:40px; transform:translateY(-50%); width:230px; padding:20px 18px; text-align:center; font-family:Arial,sans-serif; font-size:11px; letter-spacing:3px; color:#9fc4ea; background:rgba(10,22,38,0.85); border:1px solid rgba(120,170,220,0.3); border-radius:16px; box-shadow:0 14px 40px rgba(0,0,0,0.5);">
+      FOLLOW US IN YOUTUBE
+      <br>
+      <a href="https://www.youtube.com/@karaqqa" target="_blank" rel="noopener"
+         style="display:inline-block; margin-top:12px; padding:11px 24px; background:linear-gradient(135deg,#ff2b2b,#cc0000); color:#fff; font-size:13px; font-weight:700; letter-spacing:2px; text-decoration:none; border-radius:999px; box-shadow:0 6px 16px rgba(255,0,0,0.3);">
+        ▶ SUBSCRIBE
+      </a>
+      <div style="margin-top:10px; font-size:10px; letter-spacing:2px; color:#7d92a9;">youtube.com/@karaqqa</div>
 
-    <div id="playerNameBox">
-      <label>PLAYER NAME</label>
-      <div class="name-row">
-        <input id="playerNameInput" type="text" maxlength="18" placeholder="Enter your name">
-        <button id="savePlayerName">SAVE</button>
+      <div style="margin:18px 0 0; padding-top:16px; border-top:1px solid rgba(120,170,220,0.2);">
+        JOIN OUR DISCORD
+        <br>
+        <a href="https://discord.gg/9BhtdYRDd" target="_blank" rel="noopener"
+           style="display:inline-block; margin-top:12px; padding:11px 24px; background:linear-gradient(135deg,#6b78f6,#4752c4); color:#fff; font-size:13px; font-weight:700; letter-spacing:2px; text-decoration:none; border-radius:999px; box-shadow:0 6px 16px rgba(88,101,242,0.35);">
+          💬 JOIN DISCORD
+        </a>
       </div>
     </div>
-
-    <p id="lobbyMessage"></p>
   </div>
-</div>
 
-<canvas id="map"></canvas>
-
-<div id="gameUI">
-  <div class="top-panel">
-    <div>⚔️ Army: <b id="army">100</b></div>
-    <div>💰 Gold: <b id="gold">500</b></div>
+  <div id="game">
+    <div id="status"></div>
+    <div id="board"></div>
+    <div class="controls">
+      <button id="giveUp" class="small-btn">🏳 GIVE UP</button>
+      <button id="reset" class="small-btn">ახალი თამაში</button>
+      <button id="menu" class="small-btn">მენიუ</button>
+    </div>
   </div>
-  <div id="message">Choose your starting land!</div>
-  <div class="game-buttons">
-    <button id="expand">EXPAND</button>
-    <button id="attackAll">ATTACK ALL</button>
-    <button id="recruit">RECRUIT</button>
-  </div>
-</div>
 
-<div id="bottomBar">
-  <button id="buildCity">🏙️ CITY <span>1</span></button>
-  <button id="buildFactory">🏭 FACTORY <span>2</span></button>
-  <div class="resource">💰 GOLD: <b id="bottomGold">500</b></div>
-  <div class="resource">⚔️ ARMY: <b id="bottomArmy">100</b></div>
-  <div class="resource">🏙️ CITIES: <b id="cityCount">0</b></div>
-  <div class="resource">🏭 FACTORIES: <b id="factoryCount">0</b></div>
-</div>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
-<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-database-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+  <script>
+    window.onerror = function (msg, src, line) {
+      var s = document.getElementById("status");
+      if (s) s.textContent = "შეცდომა: " + msg + " (ხაზი " + line + ")";
+    };
 
-<script src="./script.js"></script>
+    var GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+    var VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 1000 };
 
+    function pieceUrl(p) {
+      var color = p === p.toUpperCase() ? "l" : "d";
+      return "https://commons.wikimedia.org/wiki/Special:FilePath/Chess_" +
+        p.toLowerCase() + color + "t45.svg";
+    }
+
+    var START = [
+      "rnbqkbnr", "pppppppp", "........", "........",
+      "........", "........", "PPPPPPPP", "RNBQKBNR"
+    ];
+
+    var board, whiteTurn, selected, moves, over, winner, result, checkNow;
+    var difficulty = "easy";
+    var busy = false;
+    var botTimer = null;
+    var drag = null;
+
+    /* CASTLING RIGHTS */
+    function initialCastlingRights() {
+      return {
+        whiteKing: true,
+        whiteQueen: true,
+        blackKing: true,
+        blackQueen: true
+      };
+    }
+
+    var castlingRights = initialCastlingRights();
+
+    function copyCastlingRights(rights) {
+      rights = rights || initialCastlingRights();
+
+      return {
+        whiteKing: rights.whiteKing !== false,
+        whiteQueen: rights.whiteQueen !== false,
+        blackKing: rights.blackKing !== false,
+        blackQueen: rights.blackQueen !== false
+      };
+    }
+
+    /* PLAYER NAME */
+    var playerName = localStorage.getItem("chessPlayerName") || "მოთამაშე";
+    var onlineOpponentName = "მეტოქე";
+
+    function updatePlayerNameDisplay() {
+      var label = document.getElementById("playerNameLabel");
+      if (label) label.textContent = "PLAYER: " + playerName;
+    }
+
+    function changePlayerName() {
+      var newName = prompt("შეიყვანე ახალი სახელი:", playerName);
+      if (newName === null) return;
+
+      newName = newName.trim();
+
+      if (!newName) {
+        alert("სახელი ცარიელი არ უნდა იყოს!");
+        return;
+      }
+
+      if (newName.length > 18) {
+        alert("სახელი მაქსიმუმ 18 სიმბოლო უნდა იყოს!");
+        return;
+      }
+
+      playerName = newName;
+      localStorage.setItem("chessPlayerName", playerName);
+      updatePlayerNameDisplay();
+
+      if (onlineMode && onlineMatchRef && onlineColor) {
+        onlineMatchRef.child("playerNames/" + onlineColor)
+          .set(playerName)
+          .catch(function (err) {
+            console.error("Name update error:", err);
+          });
+      }
+    }
+
+    /* FIREBASE CONFIG — UNCHANGED */
+    var firebaseConfig = {
+      apiKey: "AIzaSyDMVlV1qaC86VkZIItpqDeri-TXiiqs4U",
+      authDomain: "chess-99f77.firebaseapp.com",
+      databaseURL: "https://chess-99f77-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "chess-99f77",
+      storageBucket: "chess-99f77.firebasestorage.app",
+      messagingSenderId: "712300531030",
+      appId: "1:712300531030:web:451ef4715a8a4aa9165af7",
+      measurementId: "G-EGQ0WPXJP4"
+    };
+
+    var onlineMode = false;
+    var onlineColor = null;
+    var onlineUid = null;
+    var onlineMatchId = null;
+    var onlineMatchRef = null;
+    var onlineListener = null;
+    var applyingRemoteState = false;
+    var onlineStatusEl = document.getElementById("onlineStatus");
+    var firebaseReady = false;
+
+    var giveUpButton = document.getElementById("giveUp");
+
+    /* NEW: WAITING SEARCH TRACKING */
+    var waitingAssignmentRef = null;
+    var waitingAssignmentListener = null;
+    var waitingTimeout = null;
+
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+      window.chessAuth = firebase.auth();
+      window.chessDb = firebase.database();
+      firebaseReady = true;
+    } catch (firebaseInitError) {
+      console.error("Firebase init error:", firebaseInitError);
+    }
+
+    function canMoveNow() {
+      if (!onlineMode) return whiteTurn;
+      return whiteTurn === (onlineColor === "white");
+    }
+
+    function setOnlineStatus(message) {
+      if (onlineStatusEl) onlineStatusEl.textContent = message;
+    }
+
+    function stopOnlineListener() {
+      if (onlineMatchRef && onlineListener) {
+        onlineMatchRef.off("value", onlineListener);
+      }
+      onlineListener = null;
+      onlineMatchRef = null;
+    }
+
+    /* NEW: STOP OLD WAITING LISTENER */
+    function stopWaitingListener() {
+      if (waitingAssignmentRef && waitingAssignmentListener) {
+        waitingAssignmentRef.off("value", waitingAssignmentListener);
+      }
+
+      waitingAssignmentRef = null;
+      waitingAssignmentListener = null;
+
+      if (waitingTimeout) {
+        clearTimeout(waitingTimeout);
+        waitingTimeout = null;
+      }
+    }
+
+    /* NEW: REMOVE OLD COMPLETED MATCH ASSIGNMENT */
+    async function clearOldMatchmakingState(uid) {
+      var db = window.chessDb;
+      var assignmentRef = db.ref("matchmaking/assignments/" + uid);
+
+      var assignmentSnapshot = await assignmentRef.once("value");
+      var oldAssignment = assignmentSnapshot.val();
+
+      if (oldAssignment && oldAssignment.matchId) {
+        var oldMatchId = oldAssignment.matchId;
+
+        var oldMatchSnapshot = await db.ref(
+          "matches/" + oldMatchId
+        ).once("value");
+
+        var oldMatchData = oldMatchSnapshot.val();
+
+        if (!oldMatchData) {
+          var backupSnapshot = await db.ref(
+            "matchmaking/matches/" + oldMatchId
+          ).once("value");
+
+          oldMatchData = backupSnapshot.val();
+        }
+
+        if (oldMatchData && !oldMatchData.over) {
+          throw new Error(
+            "შენ უკვე გაქვს აქტიური ონლაინ თამაში. ჯერ ის დაასრულე."
+          );
+        }
+
+        await assignmentRef.remove();
+      }
+
+      await db.ref("matchmaking/waiting").transaction(function (current) {
+        if (current && current.uid === uid) {
+          return null;
+        }
+
+        return current;
+      });
+    }
+
+    /* GIVE UP SYSTEM */
+    async function surrenderOnlineGame() {
+      if (!onlineMode || !onlineMatchRef || !onlineColor || over) {
+        return;
+      }
+
+      var confirmed = confirm(
+        "ნამდვილად გინდა დანებება? დათანხმების შემთხვევაში წააგებ."
+      );
+
+      if (!confirmed) return;
+
+      giveUpButton.disabled = true;
+      giveUpButton.textContent = "SURRENDERING...";
+
+      try {
+        var transaction = await onlineMatchRef.transaction(function (current) {
+          if (!current || current.over) {
+            return;
+          }
+
+          current.over = true;
+          current.winner = onlineColor === "white" ? "black" : "white";
+          current.result = "resignation";
+          current.surrenderedBy = onlineColor;
+          current.updatedAt = firebase.database.ServerValue.TIMESTAMP;
+
+          return current;
+        });
+
+        if (!transaction.committed) {
+          giveUpButton.disabled = true;
+          statusEl.textContent = "თამაში უკვე დასრულებულია.";
+        }
+
+      } catch (err) {
+        console.error("Give up error:", err);
+        giveUpButton.disabled = false;
+        giveUpButton.textContent = "🏳 GIVE UP";
+        statusEl.textContent = "დანებება ვერ მოხერხდა: " + err.message;
+      }
+    }
+
+    giveUpButton.addEventListener("click", surrenderOnlineGame);
+
+    function applyOnlineSnapshot(data) {
+      if (!data || !data.board) return;
+
+      applyingRemoteState = true;
+
+      board = data.board.map(function (row) {
+        return row.split("");
+      });
+
+      castlingRights = copyCastlingRights(data.castlingRights);
+
+      whiteTurn = !!data.whiteTurn;
+      over = !!data.over;
+      winner = data.winner || null;
+      result = data.result || null;
+
+      var names = data.playerNames || {};
+      onlineOpponentName =
+        names[onlineColor === "white" ? "black" : "white"] || "მეტოქე";
+
+      selected = null;
+      moves = [];
+      checkNow = inCheck(board, whiteTurn);
+      busy = false;
+
+      applyingRemoteState = false;
+
+      giveUpButton.disabled = over;
+      giveUpButton.textContent = over ? "GAME OVER" : "🏳 GIVE UP";
+
+      render();
+
+      if (over && result === "mate" && winner === onlineColor && onlineMatchId) {
+        awardKaraqaCoins(150, "online_" + onlineMatchId);
+      }
+    }
+
+    function publishOnlineState() {
+      if (!onlineMode || !onlineMatchRef || applyingRemoteState) return;
+
+      var payload = {
+        board: board.map(function (row) {
+          return row.join("");
+        }),
+        castlingRights: copyCastlingRights(castlingRights),
+        whiteTurn: whiteTurn,
+        over: over,
+        winner: winner,
+        result: result,
+        updatedAt: firebase.database.ServerValue.TIMESTAMP
+      };
+
+      onlineMatchRef.update(payload).catch(function (err) {
+        statusEl.textContent = "კავშირის შეცდომა: " + err.message;
+      });
+    }
+
+    function enterOnlineMatch(matchId, color) {
+      stopWaitingListener();
+
+      onlineMode = true;
+      onlineColor = color;
+      onlineMatchId = matchId;
+      difficulty = "online";
+
+      lobbyEl.style.display = "none";
+      gameEl.style.display = "flex";
+
+      giveUpButton.style.display = "inline-block";
+      giveUpButton.disabled = false;
+      giveUpButton.textContent = "🏳 GIVE UP";
+
+      clearTimeout(botTimer);
+      cancelDrag();
+      busy = false;
+      selected = null;
+      moves = [];
+
+      onlineMatchRef = window.chessDb.ref("matches/" + matchId);
+
+      onlineListener = function (snapshot) {
+        var data = snapshot.val();
+        if (data) applyOnlineSnapshot(data);
+      };
+
+      onlineMatchRef.on("value", onlineListener, function (err) {
+        statusEl.textContent = "კავშირის შეცდომა: " + err.message;
+      });
+
+      statusEl.textContent = "მეტოქეს ვუკავშირდები...";
+    }
+
+    async function loadAssignedMatch(matchId, color) {
+      var db = window.chessDb;
+      var matchPath = db.ref("matchmaking/matches/" + matchId);
+      var matchSnapshot = await matchPath.once("value");
+      var matchData = matchSnapshot.val();
+
+      if (!matchData) {
+        throw new Error("თამაშის მონაცემები ვერ მოიძებნა.");
+      }
+
+      if (matchData.over) {
+        await db.ref("matchmaking/assignments/" + onlineUid).remove();
+        throw new Error(
+          "ეს მატჩი უკვე დასრულებულია. ხელახლა დააჭირე PLAY ONLINE-ს."
+        );
+      }
+
+      await db.ref("matches/" + matchId).transaction(function (existing) {
+        return existing || matchData;
+      });
+
+      var finalSnapshot = await db.ref("matches/" + matchId).once("value");
+      var finalData = finalSnapshot.val();
+
+      if (!finalData || finalData.over) {
+        await db.ref("matchmaking/assignments/" + onlineUid).remove();
+        throw new Error(
+          "მატჩი უკვე დასრულებულია. ხელახლა დააჭირე PLAY ONLINE-ს."
+        );
+      }
+
+      enterOnlineMatch(matchId, color);
+    }
+
+    async function findOnlineMatch() {
+      if (!firebaseReady) {
+        setOnlineStatus("Firebase ვერ ჩაიტვირთა. შეამოწმე ინტერნეტი.");
+        return;
+      }
+
+      var button = document.getElementById("btnPlayer");
+
+      stopWaitingListener();
+
+      button.disabled = true;
+      button.textContent = "SEARCHING...";
+      setOnlineStatus("მოთამაშეს ვეძებ...");
+
+      try {
+        onlineUid = await ensureCoinUser();
+
+        await clearOldMatchmakingState(onlineUid);
+
+        var matchmakingRef = window.chessDb.ref("matchmaking");
+        var newMatchId = window.chessDb.ref("matches").push().key;
+
+        var transaction = await matchmakingRef.transaction(function (current) {
+          current = current || {
+            waiting: null,
+            assignments: {},
+            matches: {}
+          };
+
+          current.assignments = current.assignments || {};
+          current.matches = current.matches || {};
+
+          if (current.waiting && current.waiting.uid !== onlineUid) {
+            var waitingPlayer = current.waiting;
+            current.waiting = null;
+
+            var whiteUid = Math.random() < 0.5
+              ? waitingPlayer.uid
+              : onlineUid;
+
+            var blackUid = whiteUid === waitingPlayer.uid
+              ? onlineUid
+              : waitingPlayer.uid;
+
+            current.assignments[whiteUid] = {
+              matchId: newMatchId,
+              color: "white"
+            };
+
+            current.assignments[blackUid] = {
+              matchId: newMatchId,
+              color: "black"
+            };
+
+            current.matches[newMatchId] = {
+              board: START.slice(),
+              castlingRights: initialCastlingRights(),
+              whiteTurn: true,
+              over: false,
+              winner: null,
+              result: null,
+              players: {
+                white: whiteUid,
+                black: blackUid
+              },
+              playerNames: {
+                white: whiteUid === waitingPlayer.uid
+                  ? (waitingPlayer.name || "მოთამაშე")
+                  : playerName,
+                black: blackUid === waitingPlayer.uid
+                  ? (waitingPlayer.name || "მოთამაშე")
+                  : playerName
+              },
+              createdAt: Date.now()
+            };
+
+          } else {
+            current.waiting = {
+              uid: onlineUid,
+              name: playerName,
+              createdAt: Date.now()
+            };
+          }
+
+          return current;
+        }, undefined, false);
+
+        if (!transaction.committed) {
+          throw new Error("Matchmaking ვერ დასრულდა. სცადე თავიდან.");
+        }
+
+        var rootData = transaction.snapshot.val() || {};
+        var assignment = rootData.assignments &&
+          rootData.assignments[onlineUid];
+
+        if (!assignment) {
+          setOnlineStatus("მეტოქეს ველოდები... დატოვე ეს ფანჯარა ღია.");
+
+          waitingAssignmentRef = matchmakingRef.child(
+            "assignments/" + onlineUid
+          );
+
+          waitingTimeout = setTimeout(function () {
+            if (!onlineMode) {
+              setOnlineStatus(
+                "ჯერ მეტოქე არ ჩანს. დაელოდე ან სცადე თავიდან."
+              );
+            }
+          }, 25000);
+
+          waitingAssignmentListener = async function (snap) {
+            var found = snap.val();
+
+            if (!found || onlineMode) return;
+
+            stopWaitingListener();
+
+            try {
+              await loadAssignedMatch(found.matchId, found.color);
+            } catch (err) {
+              console.error("Assigned match error:", err);
+              setOnlineStatus("შეცდომა: " + err.message);
+            }
+          };
+
+          waitingAssignmentRef.on(
+            "value",
+            waitingAssignmentListener
+          );
+
+        } else {
+          await loadAssignedMatch(
+            assignment.matchId,
+            assignment.color
+          );
+        }
+
+      } catch (err) {
+        console.error(err);
+
+        var errorMessage = err.message || String(err);
+
+        if (errorMessage.indexOf("api-key-not-valid") !== -1) {
+          setOnlineStatus("Firebase API Key არასწორია ან შეზღუდულია. შეამოწმე Google Cloud Credentials.");
+        } else if (errorMessage.indexOf("operation-not-allowed") !== -1) {
+          setOnlineStatus("Firebase-ში Anonymous Authentication ჩართე.");
+        } else if (errorMessage.indexOf("permission-denied") !== -1) {
+          setOnlineStatus("Firebase Database Rules არ აძლევს თამაშს წვდომას.");
+        } else {
+          setOnlineStatus("შეცდომა: " + errorMessage);
+        }
+
+      } finally {
+        button.disabled = false;
+        button.textContent = "PLAY ONLINE";
+      }
+    }
+
+    var boardEl = document.getElementById("board");
+    var statusEl = document.getElementById("status");
+    var lobbyEl = document.getElementById("lobby");
+    var gameEl = document.getElementById("game");
+    var mainMenuEl = document.getElementById("mainMenu");
+    var diffMenuEl = document.getElementById("diffMenu");
+
+    /* KARAQA COINS WALLET */
+    var coinUid = null;
+    var coinBalance = 0;
+    var currentBotGameId = null;
+    var coinUserPromise = null;
+
+    function updateCoinDisplay() {
+      var amountEl = document.getElementById("coinAmount");
+      if (amountEl) amountEl.textContent = String(coinBalance);
+    }
+
+    async function ensureCoinUser() {
+      if (!firebaseReady) throw new Error("Firebase ვერ ჩაიტვირთა.");
+
+      if (window.chessAuth.currentUser) {
+        coinUid = window.chessAuth.currentUser.uid;
+        return coinUid;
+      }
+
+      if (!coinUserPromise) {
+        coinUserPromise = window.chessAuth.signInAnonymously()
+          .then(function (credential) {
+            coinUid = credential.user.uid;
+            return coinUid;
+          })
+          .catch(function (error) {
+            coinUserPromise = null;
+            throw error;
+          });
+      }
+
+      return coinUserPromise;
+    }
+
+    async function loadCoinAccount() {
+      if (!firebaseReady) return;
+
+      try {
+        var uid = await ensureCoinUser();
+        var snapshot = await window.chessDb.ref("karaqaWallets/" + uid).once("value");
+        var wallet = snapshot.val() || {};
+        coinBalance = Number(wallet.balance) || 0;
+        updateCoinDisplay();
+      } catch (error) {
+        console.error("KARAQA COINS load error:", error);
+        statusEl.textContent = "მონეტების ჩატვირთვა ვერ მოხერხდა. შეამოწმე Firebase Database Rules.";
+      }
+    }
+
+    async function awardKaraqaCoins(amount, gameId) {
+      if (!firebaseReady || !gameId || amount <= 0) return;
+
+      try {
+        var uid = await ensureCoinUser();
+        var walletRef = window.chessDb.ref("karaqaWallets/" + uid);
+        var rewardKey = String(gameId).replace(/[.#$\[\]\/]/g, "_");
+
+        var transaction = await walletRef.transaction(function (wallet) {
+          wallet = wallet || {};
+          wallet.rewards = wallet.rewards || {};
+
+          if (wallet.rewards[rewardKey]) return;
+
+          wallet.balance = (Number(wallet.balance) || 0) + amount;
+          wallet.rewards[rewardKey] = { amount: amount, date: Date.now() };
+          return wallet;
+        });
+
+        if (transaction.committed) {
+          var savedWallet = transaction.snapshot.val() || {};
+          coinBalance = Number(savedWallet.balance) || 0;
+          updateCoinDisplay();
+          if (statusEl) statusEl.textContent += "  🪙 +" + amount + " KARAQA COINS!";
+        }
+      } catch (error) {
+        console.error("KARAQA COINS reward error:", error);
+        if (statusEl) statusEl.textContent += " (მონეტების ჩარიცხვა ვერ მოხერხდა)";
+      }
+    }
+
+    loadCoinAccount();
+
+    /* CHESS SKIN SHOP */
+    var ownedSkins = { classic: true };
+    var activeSkin = "classic";
+
+    function updateShopButtons() {
+      var ids = {
+        classic: "skinClassic",
+        gold: "skinGold",
+        ice: "skinIce",
+        neon: "skinNeon"
+      };
+
+      Object.keys(ids).forEach(function (skin) {
+        var button = document.getElementById(ids[skin]);
+        if (!button) return;
+
+        if (activeSkin === skin) {
+          button.textContent = "SELECTED ✓";
+        } else if (ownedSkins[skin]) {
+          button.textContent = "SELECT";
+        } else {
+          button.textContent = "BUY";
+        }
+      });
+    }
+
+    async function loadSkins() {
+      if (!firebaseReady) return;
+
+      try {
+        var uid = await ensureCoinUser();
+        var snapshot = await window.chessDb
+          .ref("karaqaWallets/" + uid).once("value");
+
+        var wallet = snapshot.val() || {};
+
+        ownedSkins = wallet.skins || { classic: true };
+        ownedSkins.classic = true;
+        activeSkin = wallet.activeSkin || "classic";
+
+        if (!ownedSkins[activeSkin]) {
+          activeSkin = "classic";
+        }
+
+        updateShopButtons();
+        render();
+      } catch (error) {
+        console.error("Skin loading error:", error);
+      }
+    }
+
+    async function buySkin(skin, price) {
+      if (!firebaseReady) {
+        alert("Firebase ვერ ჩაიტვირთა.");
+        return;
+      }
+
+      try {
+        var uid = await ensureCoinUser();
+        var walletRef = window.chessDb.ref("karaqaWallets/" + uid);
+
+        var transaction = await walletRef.transaction(function (wallet) {
+          wallet = wallet || {};
+          wallet.skins = wallet.skins || { classic: true };
+
+          if (wallet.skins[skin]) return;
+
+          var balance = Number(wallet.balance) || 0;
+          if (balance < price) return;
+
+          wallet.balance = balance - price;
+          wallet.skins[skin] = true;
+          wallet.activeSkin = skin;
+
+          return wallet;
+        });
+
+        if (!transaction.committed) {
+          alert("არ გაქვს საკმარისი KARAQA COINS ან ეს სკინი უკვე გაქვს!");
+          await loadSkins();
+          return;
+        }
+
+        var wallet = transaction.snapshot.val() || {};
+        coinBalance = Number(wallet.balance) || 0;
+        ownedSkins = wallet.skins || { classic: true };
+        activeSkin = wallet.activeSkin || "classic";
+
+        updateCoinDisplay();
+        updateShopButtons();
+        render();
+
+        alert("გილოცავ! სკინი შეძენილია!");
+      } catch (error) {
+        console.error("Skin purchase error:", error);
+        alert("შეძენა ვერ მოხერხდა: " + error.message);
+      }
+    }
+
+    async function selectSkin(skin) {
+      if (!ownedSkins[skin]) {
+        alert("ჯერ ეს სკინი უნდა შეიძინო!");
+        return;
+      }
+
+      try {
+        var uid = await ensureCoinUser();
+
+        await window.chessDb.ref("karaqaWallets/" + uid)
+          .update({ activeSkin: skin });
+
+        activeSkin = skin;
+        updateShopButtons();
+        render();
+      } catch (error) {
+        alert("სკინის არჩევა ვერ მოხერხდა.");
+        console.error(error);
+      }
+    }
+
+    /* SHOP OPENS BESIDE LOBBY */
+    function showShop() {
+      document.getElementById("shopMenu").style.display = "block";
+      loadSkins();
+    }
+
+    /* BACK CLOSES ONLY THE SHOP */
+    function closeShop() {
+      document.getElementById("shopMenu").style.display = "none";
+    }
+
+    document.getElementById("btnShop").addEventListener("click", showShop);
+    document.getElementById("btnShopBack").addEventListener("click", closeShop);
+
+    document.getElementById("skinClassic").addEventListener("click", function () {
+      selectSkin("classic");
+    });
+
+    document.getElementById("skinGold").addEventListener("click", function () {
+      ownedSkins.gold ? selectSkin("gold") : buySkin("gold", 300);
+    });
+
+    document.getElementById("skinIce").addEventListener("click", function () {
+      ownedSkins.ice ? selectSkin("ice") : buySkin("ice", 500);
+    });
+
+    document.getElementById("skinNeon").addEventListener("click", function () {
+      ownedSkins.neon ? selectSkin("neon") : buySkin("neon", 700);
+    });
+
+    document.getElementById("skinRainbow").addEventListener("click", function () {
+      alert("Rainbow Skin-ის უსაფრთხო $2 გადახდა ჯერ არ არის დაყენებული. გადახდის სისტემა მოგვიანებით დაემატება.");
+    });
+
+    loadSkins();
+
+    function isWhite(p) {
+      return p !== "." && p === p.toUpperCase();
+    }
+
+    function inside(r, c) {
+      return r >= 0 && r < 8 && c >= 0 && c < 8;
+    }
+
+    function copyBoard(bd) {
+      return bd.map(function (row) {
+        return row.slice();
+      });
+    }
+
+    /* LOBBY */
+    function showMain() {
+      mainMenuEl.style.display = "block";
+      diffMenuEl.style.display = "none";
+      document.getElementById("shopMenu").style.display = "none";
+    }
+
+    function showDifficulty() {
+      mainMenuEl.style.display = "none";
+      diffMenuEl.style.display = "block";
+      document.getElementById("shopMenu").style.display = "none";
+    }
+
+    function startGame(level) {
+      onlineMode = false;
+      onlineColor = null;
+      onlineMatchId = null;
+      stopOnlineListener();
+      stopWaitingListener();
+
+      giveUpButton.style.display = "none";
+
+      difficulty = level;
+      lobbyEl.style.display = "none";
+      gameEl.style.display = "flex";
+      newGame();
+    }
+
+    function showLobby() {
+      clearTimeout(botTimer);
+      cancelDrag();
+      busy = false;
+      giveUpButton.style.display = "none";
+      gameEl.style.display = "none";
+      lobbyEl.style.display = "flex";
+      showMain();
+    }
+
+    /* CHESS RULES */
+
+    function getMoves(bd, r, c) {
+      var p = bd[r][c];
+      var white = isWhite(p);
+      var t = p.toLowerCase();
+      var out = [];
+
+      function empty(rr, cc) {
+        return bd[rr][cc] === ".";
+      }
+
+      function enemy(rr, cc) {
+        return !empty(rr, cc) && isWhite(bd[rr][cc]) !== white;
+      }
+
+      function slide(dirs) {
+        dirs.forEach(function (d) {
+          var rr = r + d[0], cc = c + d[1];
+
+          while (inside(rr, cc)) {
+            if (empty(rr, cc)) {
+              out.push([rr, cc]);
+            } else {
+              if (enemy(rr, cc)) out.push([rr, cc]);
+              break;
+            }
+
+            rr += d[0];
+            cc += d[1];
+          }
+        });
+      }
+
+      function step(dirs) {
+        dirs.forEach(function (d) {
+          var rr = r + d[0], cc = c + d[1];
+
+          if (inside(rr, cc) && (empty(rr, cc) || enemy(rr, cc))) {
+            out.push([rr, cc]);
+          }
+        });
+      }
+
+      var straight = [[1,0],[-1,0],[0,1],[0,-1]];
+      var diagonal = [[1,1],[1,-1],[-1,1],[-1,-1]];
+
+      if (t === "p") {
+        var dir = white ? -1 : 1;
+        var startRow = white ? 6 : 1;
+
+        if (inside(r + dir, c) && empty(r + dir, c)) {
+          out.push([r + dir, c]);
+
+          if (r === startRow && empty(r + 2 * dir, c)) {
+            out.push([r + 2 * dir, c]);
+          }
+        }
+
+        [-1, 1].forEach(function (dc) {
+          if (inside(r + dir, c + dc) && enemy(r + dir, c + dc)) {
+            out.push([r + dir, c + dc]);
+          }
+        });
+      }
+
+      if (t === "r") slide(straight);
+      if (t === "b") slide(diagonal);
+      if (t === "q") slide(straight.concat(diagonal));
+      if (t === "n") {
+        step([[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]]);
+      }
+      if (t === "k") step(straight.concat(diagonal));
+
+      return out;
+    }
+
+    /* CHECK IF A SQUARE IS ATTACKED */
+    function isSquareAttacked(bd, targetR, targetC, byWhite) {
+      for (var r = 0; r < 8; r++) {
+        for (var c = 0; c < 8; c++) {
+          var p = bd[r][c];
+
+          if (p === "." || isWhite(p) !== byWhite) continue;
+
+          var type = p.toLowerCase();
+
+          if (type === "p") {
+            var pawnDir = byWhite ? -1 : 1;
+
+            if (
+              targetR === r + pawnDir &&
+              (targetC === c - 1 || targetC === c + 1)
+            ) {
+              return true;
+            }
+
+            continue;
+          }
+
+          var attacks = getMoves(bd, r, c);
+
+          for (var i = 0; i < attacks.length; i++) {
+            if (
+              attacks[i][0] === targetR &&
+              attacks[i][1] === targetC
+            ) {
+              return true;
+            }
+          }
+        }
+      }
+
+      return false;
+    }
+
+    /* CASTLING MOVE GENERATION */
+    function getCastlingMoves(bd, r, c) {
+      var p = bd[r][c];
+      var white = isWhite(p);
+      var homeRow = white ? 7 : 0;
+      var enemyWhite = !white;
+      var rights = castlingRights || initialCastlingRights();
+      var out = [];
+
+      if (
+        p.toLowerCase() !== "k" ||
+        r !== homeRow ||
+        c !== 4
+      ) {
+        return out;
+      }
+
+      if (inCheck(bd, white)) return out;
+
+      if (white) {
+        if (
+          rights.whiteKing &&
+          bd[7][7] === "R" &&
+          bd[7][5] === "." &&
+          bd[7][6] === "." &&
+          !isSquareAttacked(bd, 7, 5, enemyWhite) &&
+          !isSquareAttacked(bd, 7, 6, enemyWhite)
+        ) {
+          out.push([7, 6]);
+        }
+
+        if (
+          rights.whiteQueen &&
+          bd[7][0] === "R" &&
+          bd[7][1] === "." &&
+          bd[7][2] === "." &&
+          bd[7][3] === "." &&
+          !isSquareAttacked(bd, 7, 3, enemyWhite) &&
+          !isSquareAttacked(bd, 7, 2, enemyWhite)
+        ) {
+          out.push([7, 2]);
+        }
+
+      } else {
+        if (
+          rights.blackKing &&
+          bd[0][7] === "r" &&
+          bd[0][5] === "." &&
+          bd[0][6] === "." &&
+          !isSquareAttacked(bd, 0, 5, enemyWhite) &&
+          !isSquareAttacked(bd, 0, 6, enemyWhite)
+        ) {
+          out.push([0, 6]);
+        }
+
+        if (
+          rights.blackQueen &&
+          bd[0][0] === "r" &&
+          bd[0][1] === "." &&
+          bd[0][2] === "." &&
+          bd[0][3] === "." &&
+          !isSquareAttacked(bd, 0, 3, enemyWhite) &&
+          !isSquareAttacked(bd, 0, 2, enemyWhite)
+        ) {
+          out.push([0, 2]);
+        }
+      }
+
+      return out;
+    }
+
+    function applyMove(bd, sr, sc, r, c, updateRights) {
+      if (updateRights === undefined) updateRights = true;
+
+      var captured = bd[r][c];
+      var piece = bd[sr][sc];
+      var type = piece.toLowerCase();
+      var white = isWhite(piece);
+
+      if (updateRights && castlingRights) {
+        if (type === "k") {
+          if (white) {
+            castlingRights.whiteKing = false;
+            castlingRights.whiteQueen = false;
+          } else {
+            castlingRights.blackKing = false;
+            castlingRights.blackQueen = false;
+          }
+        }
+
+        if (type === "r") {
+          if (white && sr === 7 && sc === 0) {
+            castlingRights.whiteQueen = false;
+          }
+          if (white && sr === 7 && sc === 7) {
+            castlingRights.whiteKing = false;
+          }
+          if (!white && sr === 0 && sc === 0) {
+            castlingRights.blackQueen = false;
+          }
+          if (!white && sr === 0 && sc === 7) {
+            castlingRights.blackKing = false;
+          }
+        }
+
+        if (captured === "R" && r === 7 && c === 0) {
+          castlingRights.whiteQueen = false;
+        }
+        if (captured === "R" && r === 7 && c === 7) {
+          castlingRights.whiteKing = false;
+        }
+        if (captured === "r" && r === 0 && c === 0) {
+          castlingRights.blackQueen = false;
+        }
+        if (captured === "r" && r === 0 && c === 7) {
+          castlingRights.blackKing = false;
+        }
+      }
+
+      if (type === "k" && Math.abs(c - sc) === 2) {
+        if (c === 6) {
+          bd[r][5] = bd[r][7];
+          bd[r][7] = ".";
+        } else if (c === 2) {
+          bd[r][3] = bd[r][0];
+          bd[r][0] = ".";
+        }
+      }
+
+      if (type === "p" && (r === 0 || r === 7)) {
+        piece = white ? "Q" : "q";
+      }
+
+      bd[r][c] = piece;
+      bd[sr][sc] = ".";
+
+      return captured;
+    }
+
+    function inCheck(bd, white) {
+      var kingChar = white ? "K" : "k";
+      var kr = -1, kc = -1;
+
+      for (var r = 0; r < 8; r++) {
+        for (var c = 0; c < 8; c++) {
+          if (bd[r][c] === kingChar) {
+            kr = r;
+            kc = c;
+          }
+        }
+      }
+
+      if (kr < 0) return false;
+
+      return isSquareAttacked(bd, kr, kc, !white);
+    }
+
+    function legalFor(bd, r, c) {
+      var white = isWhite(bd[r][c]);
+
+      var legalMoves = getMoves(bd, r, c).filter(function (m) {
+        var nb = copyBoard(bd);
+        applyMove(nb, r, c, m[0], m[1], false);
+        return !inCheck(nb, white);
+      });
+
+      if (bd[r][c].toLowerCase() === "k") {
+        var castleMoves = getCastlingMoves(bd, r, c);
+        legalMoves = legalMoves.concat(castleMoves);
+      }
+
+      return legalMoves;
+    }
+
+    function hasLegalMove(bd, white) {
+      for (var r = 0; r < 8; r++) {
+        for (var c = 0; c < 8; c++) {
+          var p = bd[r][c];
+
+          if (p !== "." && isWhite(p) === white &&
+              legalFor(bd, r, c).length > 0) {
+            return true;
+          }
+        }
+      }
+
+      return false;
+    }
+
+    /* GAME FLOW */
+    function newGame() {
+      currentBotGameId = "bot_" + Date.now() + "_" +
+        Math.random().toString(36).slice(2);
+      clearTimeout(botTimer);
+      cancelDrag();
+      busy = false;
+
+      board = START.map(function (row) {
+        return row.split("");
+      });
+
+      castlingRights = initialCastlingRights();
+
+      whiteTurn = true;
+      selected = null;
+      moves = [];
+      over = false;
+      winner = null;
+      result = null;
+      checkNow = false;
+
+      render();
+    }
+
+    function finishMove() {
+      selected = null;
+      moves = [];
+      whiteTurn = !whiteTurn;
+      checkNow = inCheck(board, whiteTurn);
+
+      if (!hasLegalMove(board, whiteTurn)) {
+        over = true;
+
+        if (checkNow) {
+          result = "mate";
+          winner = whiteTurn ? "black" : "white";
+        } else {
+          result = "stalemate";
+          winner = null;
+        }
+      }
+
+      if (!onlineMode && over && result === "mate" && winner === "white") {
+        var rewardByDifficulty = { easy: 20, medium: 50, hard: 100 };
+        var reward = rewardByDifficulty[difficulty];
+        if (reward) awardKaraqaCoins(reward, currentBotGameId);
+      }
+
+      publishOnlineState();
+    }
+
+    function isMove(r, c) {
+      return moves.some(function (m) {
+        return m[0] === r && m[1] === c;
+      });
+    }
+
+    function onSquare(r, c) {
+      if (over || busy || !canMoveNow()) return;
+
+      if (selected && isMove(r, c)) {
+        applyMove(board, selected[0], selected[1], r, c);
+        finishMove();
+
+      } else if (
+        board[r][c] !== "." &&
+        isWhite(board[r][c]) ===
+          (onlineMode ? onlineColor === "white" : true)
+      ) {
+        selected = [r, c];
+        moves = legalFor(board, r, c);
+
+      } else {
+        selected = null;
+        moves = [];
+      }
+
+      render();
+
+      if (!onlineMode && !over && !whiteTurn) {
+        scheduleBot();
+      }
+    }
+
+    /* DRAG & DROP */
+    function moveGhost(e) {
+      if (!drag) return;
+
+      drag.ghost.style.left =
+        (e.clientX - drag.size / 2) + "px";
+
+      drag.ghost.style.top =
+        (e.clientY - drag.size / 2) + "px";
+    }
+
+    function startDrag(e, r, c) {
+      var p = board[r][c];
+      var first = boardEl.firstChild;
+      var size = first.getBoundingClientRect().width * 0.88;
+
+      var ghost = document.createElement("img");
+      ghost.src = pieceUrl(p);
+
+      if (activeSkin !== "classic") {
+        ghost.classList.add("piece-" + activeSkin);
+      }
+
+      ghost.style.cssText =
+        "position:fixed; pointer-events:none; z-index:9999;" +
+        "width:" + size + "px; height:" + size + "px;" +
+        "filter:drop-shadow(0 8px 10px rgba(0,0,0,0.5));";
+
+      document.body.appendChild(ghost);
+
+      drag = {
+        r: r,
+        c: c,
+        ghost: ghost,
+        size: size
+      };
+
+      moveGhost(e);
+    }
+
+    function cancelDrag() {
+      if (!drag) return;
+      drag.ghost.remove();
+      drag = null;
+    }
+
+    function endDrag(e) {
+      if (!drag) return;
+
+      var d = drag;
+      drag = null;
+      d.ghost.remove();
+
+      var el = document.elementFromPoint(e.clientX, e.clientY);
+      var sq = el && el.closest ? el.closest(".sq") : null;
+
+      if (sq) {
+        var tr = +sq.dataset.r;
+        var tc = +sq.dataset.c;
+
+        if ((tr !== d.r || tc !== d.c) && isMove(tr, tc)) {
+          onSquare(tr, tc);
+          return;
+        }
+      }
+
+      render();
+    }
+
+    document.addEventListener("pointermove", moveGhost);
+    document.addEventListener("pointerup", endDrag);
+
+    document.addEventListener("pointercancel", function () {
+      if (drag) {
+        cancelDrag();
+        render();
+      }
+    });
+
+    /* RIGHT-CLICK: CANCEL MOVE / RETURN PIECE TO ORIGINAL SQUARE */
+    boardEl.addEventListener("contextmenu", function (e) {
+      e.preventDefault();
+
+      cancelDrag();
+      selected = null;
+      moves = [];
+
+      render();
+    });
+
+    /* BOT */
+    function allMoves(bd, white) {
+      var list = [];
+
+      for (var r = 0; r < 8; r++) {
+        for (var c = 0; c < 8; c++) {
+          var p = bd[r][c];
+
+          if (p !== "." && isWhite(p) === white) {
+            legalFor(bd, r, c).forEach(function (m) {
+              var target = bd[m[0]][m[1]];
+
+              list.push({
+                sr: r,
+                sc: c,
+                r: m[0],
+                c: m[1],
+                v: target === "." ? 0 : VAL[target.toLowerCase()]
+              });
+            });
+          }
+        }
+      }
+
+      list.sort(function (a, b) {
+        return b.v - a.v;
+      });
+
+      return list;
+    }
+
+    function botLegalMoves() {
+      var list = [];
+
+      for (var r = 0; r < 8; r++) {
+        for (var c = 0; c < 8; c++) {
+          var p = board[r][c];
+
+          if (p !== "." && !isWhite(p)) {
+            legalFor(board, r, c).forEach(function (m) {
+              var target = board[m[0]][m[1]];
+
+              list.push({
+                sr: r,
+                sc: c,
+                r: m[0],
+                c: m[1],
+                v: target === "." ? 0 : VAL[target.toLowerCase()]
+              });
+            });
+          }
+        }
+      }
+
+      return list;
+    }
+
+    function evaluate(bd) {
+      var score = 0;
+
+      for (var r = 0; r < 8; r++) {
+        for (var c = 0; c < 8; c++) {
+          var p = bd[r][c];
+          if (p === ".") continue;
+
+          var t = p.toLowerCase();
+          var white = isWhite(p);
+          var val = VAL[t];
+
+          if (t === "k") val = 0;
+
+          var center =
+            3.5 - (Math.abs(r - 3.5) + Math.abs(c - 3.5)) / 2;
+
+          var bonus = 0;
+
+          if (t === "n" || t === "b" || t === "q") {
+            bonus = 0.04 * center;
+          }
+
+          if (t === "p") {
+            var advance = white ? (6 - r) : (r - 1);
+            bonus = 0.05 * advance + 0.02 * center;
+          }
+
+          if (white) score -= val + bonus;
+          else score += val + bonus;
+        }
+      }
+
+      return score;
+    }
+
+    function minimax(bd, depth, alpha, beta, maximizing) {
+      if (depth === 0) return evaluate(bd);
+
+      var ms = allMoves(bd, !maximizing);
+      if (ms.length === 0) return evaluate(bd);
+
+      var best, i, nb, cap, val;
+
+      if (maximizing) {
+        best = -Infinity;
+
+        for (i = 0; i < ms.length; i++) {
+          nb = copyBoard(bd);
+          cap = applyMove(nb, ms[i].sr, ms[i].sc, ms[i].r, ms[i].c, false);
+
+          val = cap.toLowerCase() === "k"
+            ? 100000 + depth
+            : minimax(nb, depth - 1, alpha, beta, false);
+
+          if (val > best) best = val;
+          if (best > alpha) alpha = best;
+          if (beta <= alpha) break;
+        }
+
+      } else {
+        best = Infinity;
+
+        for (i = 0; i < ms.length; i++) {
+          nb = copyBoard(bd);
+          cap = applyMove(nb, ms[i].sr, ms[i].sc, ms[i].r, ms[i].c, false);
+
+          val = cap.toLowerCase() === "k"
+            ? -100000 - depth
+            : minimax(nb, depth - 1, alpha, beta, true);
+
+          if (val < best) best = val;
+          if (best < beta) beta = best;
+          if (beta <= alpha) break;
+        }
+      }
+
+      return best;
+    }
+
+    function pickBotMove() {
+      var list = botLegalMoves();
+      if (list.length === 0) return null;
+
+      list.sort(function (a, b) {
+        return b.v - a.v;
+      });
+
+      if (difficulty === "easy") {
+        var caps = list.filter(function (m) {
+          return m.v > 0;
+        });
+
+        if (caps.length && Math.random() < 0.35) {
+          return caps[Math.floor(Math.random() * caps.length)];
+        }
+
+        return list[Math.floor(Math.random() * list.length)];
+      }
+
+      var depth = difficulty === "hard" ? 3 : 2;
+      var best = null;
+      var bestScore = -Infinity;
+
+      list.forEach(function (m) {
+        var nb = copyBoard(board);
+        applyMove(nb, m.sr, m.sc, m.r, m.c, false);
+
+        var score = minimax(
+          nb, depth - 1, -Infinity, Infinity, false
+        );
+
+        score += Math.random() * 0.05;
+
+        if (score > bestScore) {
+          bestScore = score;
+          best = m;
+        }
+      });
+
+      return best;
+    }
+
+    function scheduleBot() {
+      busy = true;
+      render();
+
+      botTimer = setTimeout(function () {
+        var m = pickBotMove();
+
+        if (m !== null) {
+          applyMove(board, m.sr, m.sc, m.r, m.c);
+          finishMove();
+        }
+
+        busy = false;
+        render();
+      }, 500);
+    }
+
+    /* RENDER */
+    function makeSquare(r, c) {
+      var sq = document.createElement("div");
+
+      sq.className =
+        "sq " + ((r + c) % 2 === 0 ? "light" : "dark");
+
+      sq.dataset.r = r;
+      sq.dataset.c = c;
+
+      if (selected && selected[0] === r && selected[1] === c) {
+        sq.classList.add("sel");
+      }
+
+      if (isMove(r, c)) {
+        sq.classList.add("hint");
+      }
+
+      var p = board[r][c];
+
+      if (p !== ".") {
+        if (checkNow && p === (whiteTurn ? "K" : "k")) {
+          sq.classList.add("check");
+        }
+
+        var img = document.createElement("img");
+        img.src = pieceUrl(p);
+        img.alt = p;
+        img.draggable = false;
+
+        if (activeSkin !== "classic") {
+          img.classList.add("piece-" + activeSkin);
+        }
+
+        if (drag && drag.r === r && drag.c === c) {
+          img.style.opacity = "0.35";
+        }
+
+        img.onerror = function () {
+          sq.textContent = GLYPH[p.toLowerCase()] + "\uFE0E";
+          sq.style.color = isWhite(p) ? "#fff" : "#111";
+        };
+
+        sq.appendChild(img);
+
+        if (sq.classList.contains("hint")) {
+          sq.classList.add("cap");
+        }
+      }
+
+      sq.addEventListener("pointerdown", function (e) {
+        if (e.button !== undefined && e.button !== 0) return;
+        if (over || busy || !canMoveNow()) return;
+
+        if (selected && isMove(r, c)) {
+          onSquare(r, c);
+          return;
+        }
+
+        var q = board[r][c];
+
+        if (
+          q !== "." &&
+          isWhite(q) === (onlineMode ? onlineColor === "white" : true)
+        ) {
+          startDrag(e, r, c);
+          onSquare(r, c);
+        } else {
+          onSquare(r, c);
+        }
+      });
+
+      return sq;
+    }
+
+    function render() {
+      boardEl.innerHTML = "";
+
+      for (var r = 0; r < 8; r++) {
+        for (var c = 0; c < 8; c++) {
+          boardEl.appendChild(makeSquare(r, c));
+        }
+      }
+
+      var level = difficulty.toUpperCase();
+      var text;
+
+      if (onlineMode) {
+        if (over) {
+          if (result === "resignation") {
+            text = winner === onlineColor
+              ? "მეტოქე დანებდა — შენ მოიგე! 🏆"
+              : "შენ დანებდი — წააგე! 🏳";
+
+          } else if (result === "stalemate") {
+            text = "ფრე 🤝";
+
+          } else {
+            text = (winner === onlineColor
+              ? "შენ მოიგე! 🎉"
+              : "მეტოქემ მოიგო!") + " — შახი და მატი";
+          }
+
+        } else if (canMoveNow()) {
+          text = (checkNow ? "შახი! " : "") +
+            "შენი სვლაა (" + onlineColor.toUpperCase() + ") — " + playerName;
+
+        } else {
+          text = (checkNow ? "შახი! " : "") +
+            "მეტოქის სვლაა — " + onlineOpponentName;
+        }
+
+      } else if (over) {
+        if (result === "stalemate") {
+          text = "პატი: ფრე 🤝";
+        } else {
+          text = winner === "white"
+            ? "შახი და მატი! შენ მოიგე! 🎉"
+            : "შახი და მატი! ბოტმა მოგიგო 🤖";
+        }
+
+      } else if (whiteTurn) {
+        text = (checkNow ? "შახი! " : "") +
+          "შენი სვლა (" + level + ")";
+
+      } else {
+        text = (checkNow ? "შახი ბოტს! " : "") +
+          "ბოტი ფიქრობს...";
+      }
+
+      statusEl.textContent = text;
+    }
+
+    /* BUTTONS */
+    document.getElementById("btnBot").addEventListener("click", function () {
+      onlineMode = false;
+      onlineColor = null;
+      onlineMatchId = null;
+      giveUpButton.style.display = "none";
+      stopOnlineListener();
+      stopWaitingListener();
+      showDifficulty();
+    });
+
+    document.getElementById("btnPlayer").addEventListener(
+      "click",
+      findOnlineMatch
+    );
+
+    document.getElementById("btnEasy").addEventListener("click", function () {
+      startGame("easy");
+    });
+
+    document.getElementById("btnMedium").addEventListener("click", function () {
+      startGame("medium");
+    });
+
+    document.getElementById("btnHard").addEventListener("click", function () {
+      startGame("hard");
+    });
+
+    document.getElementById("btnBack").addEventListener("click", showMain);
+
+    document.getElementById("btnChangeName").addEventListener(
+      "click",
+      changePlayerName
+    );
+
+    updatePlayerNameDisplay();
+
+    document.getElementById("reset").addEventListener("click", function () {
+      if (onlineMode) {
+        statusEl.textContent =
+          "ონლაინ თამაშში ახალი თამაში ამ ვერსიაში გამორთულია.";
+        return;
+      }
+
+      newGame();
+    });
+
+    document.getElementById("menu").addEventListener("click", async function () {
+      stopWaitingListener();
+
+      if (onlineUid && window.chessDb) {
+        try {
+          await window.chessDb.ref("matchmaking/waiting").transaction(
+            function (current) {
+              if (current && current.uid === onlineUid) {
+                return null;
+              }
+
+              return current;
+            }
+          );
+        } catch (err) {
+          console.error("Waiting cleanup error:", err);
+        }
+      }
+
+      if (onlineMode) {
+        onlineMode = false;
+        onlineColor = null;
+        onlineMatchId = null;
+        stopOnlineListener();
+      }
+
+      showLobby();
+    });
+  </script>
 </body>
 </html>
