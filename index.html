@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="mobile-web-app-capable" content="yes">
   <title>Chess</title>
   <style>
     * { box-sizing: border-box; }
@@ -267,6 +268,24 @@
       100% { filter: hue-rotate(360deg) drop-shadow(0 0 7px red); }
     }
 
+    #accountMenu {
+      width: 300px; flex: 0 0 300px; max-height: 85vh; overflow-y: auto;
+      padding: 24px 20px; text-align: center; background: rgba(10,22,38,.9);
+      backdrop-filter: blur(10px); border: 1px solid rgba(120,170,220,.25);
+      border-radius: 20px; box-shadow: 0 25px 70px rgba(0,0,0,.55);
+    }
+    .account-title { margin: 0 0 18px; color: #8fc7ff; font-size: 20px; letter-spacing: 3px; }
+    .account-row { margin: 10px 0; padding: 11px; text-align: left; overflow-wrap: anywhere;
+      border: 1px solid rgba(120,170,220,.25); border-radius: 10px;
+      background: rgba(30,50,75,.6); font-size: 12px; color: #dcecff; }
+    .account-row strong { display: block; margin-bottom: 6px; color: #9fc4ea; letter-spacing: 1px; font-size: 10px; }
+    #accountUid, #accountPath, #accountUrl { user-select: text; overflow-wrap: anywhere; word-break: break-word; }
+    .account-copy, .account-open { display: block; width: 100%; margin-top: 8px; padding: 10px;
+      border: 0; border-radius: 8px; color: white; font-weight: 800; letter-spacing: 1px;
+      cursor: pointer; text-decoration: none; background: linear-gradient(135deg,#2c78bd,#17466f);
+      text-align: center; font-size: 11px; }
+    .account-note { margin-top: 13px; color: #ffd45c; font-size: 10px; line-height: 1.5; }
+
     #game {
       display: none;
       flex-direction: column;
@@ -369,6 +388,7 @@
         flex: none;
       }
       #shopMenu { max-height: none; }
+      #accountMenu { width: min(380px, 94vw); max-width: 94vw; flex: none; max-height: none; }
     }
 
     @media (max-width: 700px) {
@@ -409,10 +429,11 @@
         <div class="name-box">
           <div id="playerNameLabel">PLAYER: მოთამაშე</div>
           <button id="btnChangeName" class="name-change-btn">CHANGE NAME</button>
-<button id="btnGoogleLogin" class="menu-btn orange" style="margin-top:12px;">
-  🔐 CONNECT GOOGLE ACCOUNT
-</button>
-<div id="googleStatus" style="font-size:12px;color:#9fc4ea;margin-top:8px;"></div>        </div>
+          <button id="btnGoogleLogin" class="menu-btn orange" style="margin-top:12px;">
+            🔐 CONNECT GOOGLE ACCOUNT
+          </button>
+          <div id="googleStatus" style="font-size:12px;color:#9fc4ea;margin-top:8px;"></div>
+        </div>
       </div>
 
       <div id="diffMenu" style="display:none">
@@ -459,13 +480,21 @@
       <div class="skin-card">
         <div class="skin-name">🌈 RAINBOW</div>
         <div class="skin-preview piece-rainbow">♟ ♞ ♜</div>
-        <div class="skin-price">$2.00 — REAL MONEY</div>
-        <button class="skin-action" id="skinRainbow">
-          PAYMENT NOT SET UP YET
-        </button>
+        <div class="skin-price">🪙 12,000 COINS</div>
+        <button class="skin-action" id="skinRainbow">BUY</button>
       </div>
 
       <button id="btnShopBack" class="menu-btn gray">BACK</button>
+    </div>
+
+    <div id="accountMenu">
+      <h2 class="account-title">👤 ACCOUNT SETTINGS</h2>
+      <div class="account-row"><strong>YOUR FIREBASE USER ID</strong><div id="accountUid">Loading account...</div><button type="button" class="account-copy" id="copyAccountUid">COPY USER ID</button></div>
+      <div class="account-row"><strong>YOUR KARAQA WALLET</strong><div id="accountPath">Loading...</div><button type="button" class="account-copy" id="copyAccountPath">COPY WALLET PATH</button></div>
+      <div class="account-row"><strong>YOUR COINS</strong><div id="accountBalance">0 KARAQA COINS</div></div>
+      <div class="account-row"><strong>YOUR OWNED SKINS</strong><div id="accountSkins">CLASSIC</div></div>
+      <div class="account-row"><strong>YOUR PERSONAL FIREBASE CONSOLE URL</strong><div id="accountUrl">Waiting for account...</div><button type="button" class="account-copy" id="copyAccountUrl">COPY PERSONAL URL</button><a id="openAccountUrl" class="account-open" href="#" target="_blank" rel="noopener">OPEN FIREBASE CONSOLE</a></div>
+      <div class="account-note">Your wallet and owned skins are linked to your signed-in account.</div>
     </div>
 
     <div style="position:fixed; top:50%; left:40px; transform:translateY(-50%); width:230px; padding:20px 18px; text-align:center; font-family:Arial,sans-serif; font-size:11px; letter-spacing:3px; color:#9fc4ea; background:rgba(10,22,38,0.85); border:1px solid rgba(120,170,220,0.3); border-radius:16px; box-shadow:0 14px 40px rgba(0,0,0,0.5);">
@@ -501,6 +530,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 
   <script>
     window.onerror = function (msg, src, line) {
@@ -522,7 +552,6 @@
       "........", "........", "PPPPPPPP", "RNBQKBNR"
     ];
 
-    /* FIX: moves ყოველთვის მასივი უნდა იყოს */
     var board, whiteTurn, selected, moves = [], over, winner, result, checkNow;
 
     var difficulty = "easy";
@@ -610,78 +639,79 @@
     var applyingRemoteState = false;
     var onlineStatusEl = document.getElementById("onlineStatus");
     var firebaseReady = false;
-var googleProvider = new firebase.auth.GoogleAuthProvider();
+    var googleProvider = new firebase.auth.GoogleAuthProvider();
 
-async function connectGoogleAccount() {
-  var button = document.getElementById("btnGoogleLogin");
-  var status = document.getElementById("googleStatus");
+    async function connectGoogleAccount() {
+      var button = document.getElementById("btnGoogleLogin");
+      var status = document.getElementById("googleStatus");
 
-  if (!firebaseReady) {
-    status.textContent = "Firebase ვერ ჩაიტვირთა.";
-    return;
-  }
+      if (!firebaseReady) {
+        status.textContent = "Firebase ვერ ჩაიტვირთა.";
+        return;
+      }
 
-  button.disabled = true;
-  button.textContent = "CONNECTING...";
+      button.disabled = true;
+      button.textContent = "CONNECTING...";
 
-  try {
-    var user = window.chessAuth.currentUser;
+      try {
+        var user = window.chessAuth.currentUser;
 
-    if (!user) {
-      await ensureCoinUser();
-      user = window.chessAuth.currentUser;
-    }
+        if (!user) {
+          await ensureCoinUser();
+          user = window.chessAuth.currentUser;
+        }
 
-    if (user && user.providerData.some(function (p) {
-      return p.providerId === "google.com";
-    })) {
-      status.textContent = "✓ Google ანგარიში უკვე დაკავშირებულია!";
-      return;
-    }
-
-    await user.linkWithPopup(googleProvider);
-
-    status.textContent = "✓ Google ანგარიში წარმატებით დაუკავშირდა!";
-    button.textContent = "✓ GOOGLE CONNECTED";
-
-    await loadCoinAccount();
-    await loadSkins();
-
-  } catch (error) {
-    console.error("Google linking error:", error);
-
-    if (error.code === "auth/credential-already-in-use") {
-      status.textContent =
-        "ეს Google ანგარიში უკვე სხვა თამაშის ანგარიშთანაა დაკავშირებული.";
-    } else if (error.code === "auth/popup-blocked") {
-      status.textContent = "ბრაუზერმა Popup დაბლოკა. დაუშვი Popup-ები.";
-    } else if (error.code === "auth/unauthorized-domain") {
-      status.textContent =
-        "ეს დომენი Firebase Authentication-ში დასამატებელია.";
-    } else if (error.code === "auth/popup-closed-by-user") {
-      status.textContent = "შესვლის ფანჯარა დაიხურა.";
-    } else {
-      status.textContent = "Google Login შეცდომა: " + error.message;
-    }
-
-  } finally {
-    button.disabled = false;
-
-    if (window.chessAuth.currentUser &&
-        window.chessAuth.currentUser.providerData.some(function (p) {
+        if (user && user.providerData.some(function (p) {
           return p.providerId === "google.com";
         })) {
-      button.textContent = "✓ GOOGLE CONNECTED";
-    } else {
-      button.textContent = "🔐 CONNECT GOOGLE ACCOUNT";
-    }
-  }
-}
+          status.textContent = "✓ Google ანგარიში უკვე დაკავშირებულია!";
+          return;
+        }
 
-document.getElementById("btnGoogleLogin").addEventListener(
-  "click",
-  connectGoogleAccount
-);
+        await user.linkWithPopup(googleProvider);
+
+        status.textContent = "✓ Google ანგარიში წარმატებით დაუკავშირდა!";
+        button.textContent = "✓ GOOGLE CONNECTED";
+
+        await loadCoinAccount();
+        await loadSkins();
+
+      } catch (error) {
+        console.error("Google linking error:", error);
+
+        if (error.code === "auth/credential-already-in-use") {
+          status.textContent =
+            "ეს Google ანგარიში უკვე სხვა თამაშის ანგარიშთანაა დაკავშირებული.";
+        } else if (error.code === "auth/popup-blocked") {
+          status.textContent = "ბრაუზერმა Popup დაბლოკა. დაუშვი Popup-ები.";
+        } else if (error.code === "auth/unauthorized-domain") {
+          status.textContent =
+            "ეს დომენი Firebase Authentication-ში დასამატებელია.";
+        } else if (error.code === "auth/popup-closed-by-user") {
+          status.textContent = "შესვლის ფანჯარა დაიხურა.";
+        } else {
+          status.textContent = "Google Login შეცდომა: " + error.message;
+        }
+
+      } finally {
+        button.disabled = false;
+
+        if (window.chessAuth.currentUser &&
+            window.chessAuth.currentUser.providerData.some(function (p) {
+              return p.providerId === "google.com";
+            })) {
+          button.textContent = "✓ GOOGLE CONNECTED";
+        } else {
+          button.textContent = "🔐 CONNECT GOOGLE ACCOUNT";
+        }
+      }
+    }
+
+    document.getElementById("btnGoogleLogin").addEventListener(
+      "click",
+      connectGoogleAccount
+    );
+
     var giveUpButton = document.getElementById("giveUp");
 
     var waitingAssignmentRef = null;
@@ -692,6 +722,7 @@ document.getElementById("btnGoogleLogin").addEventListener(
       if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
       window.chessAuth = firebase.auth();
       window.chessDb = firebase.database();
+      window.chessFunctions = firebase.app().functions("europe-west1");
       firebaseReady = true;
     } catch (firebaseInitError) {
       console.error("Firebase init error:", firebaseInitError);
@@ -728,21 +759,32 @@ document.getElementById("btnGoogleLogin").addEventListener(
       }
     }
 
+    /*
+      FIX 1:
+      ძველი მატჩი აღარ ბლოკავს ახალ თამაშს.
+      ძველი მატჩი სრულდება abandoned სტატუსით და ორივე მოთამაშის
+      assignment იშლება, თუ ის კვლავ ამ მატჩზე მიუთითებს.
+    */
     async function clearOldMatchmakingState(uid) {
+      if (!uid || !window.chessDb) return;
+
       var db = window.chessDb;
+      var rootRef = db.ref("matchmaking");
       var assignmentRef = db.ref("matchmaking/assignments/" + uid);
 
       var assignmentSnapshot = await assignmentRef.once("value");
       var oldAssignment = assignmentSnapshot.val();
 
-      if (oldAssignment && oldAssignment.matchId) {
-        var oldMatchId = oldAssignment.matchId;
+      var oldMatchId = oldAssignment && oldAssignment.matchId;
+      var oldMatchData = null;
+      var otherUid = null;
 
+      if (oldMatchId) {
         var oldMatchSnapshot = await db.ref(
           "matches/" + oldMatchId
         ).once("value");
 
-        var oldMatchData = oldMatchSnapshot.val();
+        oldMatchData = oldMatchSnapshot.val();
 
         if (!oldMatchData) {
           var backupSnapshot = await db.ref(
@@ -752,20 +794,62 @@ document.getElementById("btnGoogleLogin").addEventListener(
           oldMatchData = backupSnapshot.val();
         }
 
-        if (oldMatchData && !oldMatchData.over) {
-          throw new Error(
-            "შენ უკვე გაქვს აქტიური ონლაინ თამაში. ჯერ ის დაასრულე."
-          );
+        if (oldMatchData && oldMatchData.players && oldAssignment.color) {
+          otherUid = oldAssignment.color === "white"
+            ? oldMatchData.players.black
+            : oldMatchData.players.white;
         }
 
-        await assignmentRef.remove();
+        if (oldMatchData && !oldMatchData.over) {
+          var otherColor = oldAssignment.color === "white"
+            ? "black"
+            : "white";
+
+          var endedData = Object.assign({}, oldMatchData, {
+            over: true,
+            winner: otherColor,
+            result: "abandoned",
+            abandonedBy: uid,
+            updatedAt: firebase.database.ServerValue.TIMESTAMP
+          });
+
+          await Promise.all([
+            db.ref("matches/" + oldMatchId).set(endedData),
+            db.ref("matchmaking/matches/" + oldMatchId).set(endedData)
+          ]);
+        }
       }
 
-      await db.ref("matchmaking/waiting").transaction(function (current) {
-        if (current && current.uid === uid) {
-          return null;
+      await rootRef.transaction(function (current) {
+        if (!current) return current;
+
+        current.assignments = current.assignments || {};
+
+        if (
+          current.assignments[uid] &&
+          (!oldMatchId ||
+           current.assignments[uid].matchId === oldMatchId)
+        ) {
+          delete current.assignments[uid];
         }
 
+        if (
+          otherUid &&
+          current.assignments[otherUid] &&
+          current.assignments[otherUid].matchId === oldMatchId
+        ) {
+          delete current.assignments[otherUid];
+        }
+
+        if (current.waiting && current.waiting.uid === uid) {
+          current.waiting = null;
+        }
+
+        return current;
+      });
+
+      await db.ref("matchmaking/waiting").transaction(function (current) {
+        if (current && current.uid === uid) return null;
         return current;
       });
     }
@@ -1122,6 +1206,46 @@ document.getElementById("btnGoogleLogin").addEventListener(
       if (amountEl) amountEl.textContent = String(coinBalance);
     }
 
+    function updateAccountSettingsPanel() {
+      var user = firebaseReady && window.chessAuth ? window.chessAuth.currentUser : null;
+      var uid = user ? user.uid : coinUid;
+      var uidEl = document.getElementById("accountUid");
+      var pathEl = document.getElementById("accountPath");
+      var urlEl = document.getElementById("accountUrl");
+      var openEl = document.getElementById("openAccountUrl");
+      var balanceEl = document.getElementById("accountBalance");
+      var skinsEl = document.getElementById("accountSkins");
+      if (uidEl) uidEl.textContent = uid || "Sign in to load your account";
+      if (pathEl) pathEl.textContent = uid ? "karaqaWallets/" + uid : "Not available yet";
+      if (balanceEl) balanceEl.textContent = String(coinBalance) + " KARAQA COINS";
+      if (skinsEl) {
+        var names = Object.keys(ownedSkins || {}).filter(function (skin) { return ownedSkins[skin]; })
+          .map(function (skin) { return skin.toUpperCase(); });
+        skinsEl.textContent = names.length ? names.join(", ") : "CLASSIC";
+      }
+      if (uid) {
+        var personalUrl = "https://console.firebase.google.com/project/chess-99/database/chess-99f77-default-rtdb/data/~2FkaraqaWallets~2F" + encodeURIComponent(uid);
+        if (urlEl) urlEl.textContent = personalUrl;
+        if (openEl) openEl.href = personalUrl;
+      } else {
+        if (urlEl) urlEl.textContent = "Not available yet";
+        if (openEl) openEl.href = "#";
+      }
+    }
+
+    function copyAccountText(elementId, label) {
+      var el = document.getElementById(elementId);
+      var value = el ? el.textContent.trim() : "";
+      if (!value || value.indexOf("Loading") === 0 || value.indexOf("Not available") === 0) { alert("Account data is not ready yet."); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(value).then(function () { alert(label + " copied!"); })
+          .catch(function () { window.prompt("Copy this text:", value); });
+      } else { window.prompt("Copy this text:", value); }
+    }
+    document.getElementById("copyAccountUid").addEventListener("click", function () { copyAccountText("accountUid", "User ID"); });
+    document.getElementById("copyAccountPath").addEventListener("click", function () { copyAccountText("accountPath", "Wallet path"); });
+    document.getElementById("copyAccountUrl").addEventListener("click", function () { copyAccountText("accountUrl", "Personal Firebase URL"); });
+
     async function ensureCoinUser() {
       if (!firebaseReady) throw new Error("Firebase ვერ ჩაიტვირთა.");
 
@@ -1154,6 +1278,7 @@ document.getElementById("btnGoogleLogin").addEventListener(
         var wallet = snapshot.val() || {};
         coinBalance = Number(wallet.balance) || 0;
         updateCoinDisplay();
+        updateAccountSettingsPanel();
       } catch (error) {
         console.error("KARAQA COINS load error:", error);
         statusEl.textContent = "მონეტების ჩატვირთვა ვერ მოხერხდა. შეამოწმე Firebase Database Rules.";
@@ -1171,11 +1296,12 @@ document.getElementById("btnGoogleLogin").addEventListener(
         var transaction = await walletRef.transaction(function (wallet) {
           wallet = wallet || {};
           wallet.rewards = wallet.rewards || {};
-
           if (wallet.rewards[rewardKey]) return;
 
-          wallet.balance = (Number(wallet.balance) || 0) + amount;
-          wallet.rewards[rewardKey] = { amount: amount, date: Date.now() };
+          wallet.balance = (Number(wallet.balance) || 0) + Number(amount);
+          wallet.skins = wallet.skins || { classic: true };
+          wallet.skins.classic = true;
+          wallet.rewards[rewardKey] = { amount: Number(amount), date: Date.now() };
           return wallet;
         });
 
@@ -1183,15 +1309,20 @@ document.getElementById("btnGoogleLogin").addEventListener(
           var savedWallet = transaction.snapshot.val() || {};
           coinBalance = Number(savedWallet.balance) || 0;
           updateCoinDisplay();
+          updateAccountSettingsPanel();
           if (statusEl) statusEl.textContent += "  🪙 +" + amount + " KARAQA COINS!";
         }
       } catch (error) {
         console.error("KARAQA COINS reward error:", error);
-        if (statusEl) statusEl.textContent += " (მონეტების ჩარიცხვა ვერ მოხერხდა)";
+        if (statusEl) statusEl.textContent += " (მონეტების ჩარიცხვა ვერ მოხერხდა: " + (error.message || error) + ")";
       }
     }
 
     loadCoinAccount();
+
+    if (firebaseReady) {
+      window.chessAuth.onAuthStateChanged(function () { updateAccountSettingsPanel(); });
+    }
 
     /* CHESS SKIN SHOP */
     var ownedSkins = { classic: true };
@@ -1202,7 +1333,8 @@ document.getElementById("btnGoogleLogin").addEventListener(
         classic: "skinClassic",
         gold: "skinGold",
         ice: "skinIce",
-        neon: "skinNeon"
+        neon: "skinNeon",
+        rainbow: "skinRainbow"
       };
 
       Object.keys(ids).forEach(function (skin) {
@@ -1238,124 +1370,115 @@ document.getElementById("btnGoogleLogin").addEventListener(
         }
 
         updateShopButtons();
-
-        /* FIX: render() ახლა უსაფრთხოა მაშინაც, თუ თამაში ჯერ არ დაწყებულა */
+        updateAccountSettingsPanel();
         render();
       } catch (error) {
         console.error("Skin loading error:", error);
       }
     }
 
-    /* FIXED SKIN PURCHASE */
+    /* SPARK-FREE SKIN PURCHASE */
     async function buySkin(skin, price) {
       if (!firebaseReady) {
         alert("Firebase ვერ ჩაიტვირთა.");
         return;
       }
 
+      var prices = { gold: 300, ice: 500, neon: 700, rainbow: 12000 };
+      if (!Object.prototype.hasOwnProperty.call(prices, skin)) {
+        alert("ეს სკინი ვერ მოიძებნა.");
+        return;
+      }
+
       try {
         var uid = await ensureCoinUser();
         var walletRef = window.chessDb.ref("karaqaWallets/" + uid);
+        var purchasePrice = prices[skin];
 
-        var beforeSnapshot = await walletRef.once("value");
-        var beforeWallet = beforeSnapshot.val() || {};
-        var beforeSkins = beforeWallet.skins || {};
-        var beforeBalance = Number(beforeWallet.balance) || 0;
+        var freshSnapshot = await walletRef.once("value");
+        var freshWallet = freshSnapshot.val() || {};
+        var freshBalance = Number(freshWallet.balance);
+        if (!Number.isFinite(freshBalance)) freshBalance = 0;
 
-        if (beforeSkins[skin]) {
-          await walletRef.update({ activeSkin: skin });
+        coinBalance = freshBalance;
+        updateCoinDisplay();
+        updateAccountSettingsPanel();
 
-          ownedSkins = beforeSkins;
-          ownedSkins.classic = true;
-          activeSkin = skin;
-          coinBalance = beforeBalance;
-
-          updateCoinDisplay();
+        if (freshWallet.skins && freshWallet.skins[skin]) {
+          ownedSkins = freshWallet.skins;
+          activeSkin = freshWallet.activeSkin || "classic";
           updateShopButtons();
-          render();
-
-          alert("ეს სკინი უკვე გაქვს! ავტომატურად ავირჩიე.");
+          alert("ეს სკინი უკვე გაქვს!");
           return;
         }
 
-        if (beforeBalance < price) {
-          coinBalance = beforeBalance;
-          updateCoinDisplay();
-          alert(
-            "არ გაქვს საკმარისი KARAQA COINS!\n" +
-            "შენი ბალანსი: " + beforeBalance + "\n" +
-            "საჭიროა: " + price
-          );
+        if (freshBalance < purchasePrice) {
+          alert("არ გაქვს საკმარისი KARAQA COINS! შენი ბალანსია: " + freshBalance);
           return;
         }
 
         var transaction = await walletRef.transaction(function (wallet) {
-          wallet = wallet || {};
+          if (wallet === null) wallet = freshWallet;
+          if (!wallet || typeof wallet !== "object") wallet = {};
+
           wallet.skins = wallet.skins || { classic: true };
           wallet.skins.classic = true;
 
-          if (wallet.skins[skin]) return;
+          var currentBalance = Number(wallet.balance);
+          if (!Number.isFinite(currentBalance)) currentBalance = 0;
 
-          var balance = Number(wallet.balance) || 0;
+          if (wallet.skins[skin]) return wallet;
+          if (currentBalance < purchasePrice) return;
 
-          if (balance < price) return;
-
-          wallet.balance = balance - price;
+          wallet.balance = currentBalance - purchasePrice;
           wallet.skins[skin] = true;
           wallet.activeSkin = skin;
-
           return wallet;
-        });
+        }, null, false);
 
         if (!transaction.committed) {
           var latestSnapshot = await walletRef.once("value");
           var latestWallet = latestSnapshot.val() || {};
           var latestBalance = Number(latestWallet.balance) || 0;
-          var latestSkins = latestWallet.skins || {};
 
           coinBalance = latestBalance;
-          ownedSkins = latestSkins;
-          ownedSkins.classic = true;
+          ownedSkins = latestWallet.skins || { classic: true };
+          activeSkin = latestWallet.activeSkin || "classic";
           updateCoinDisplay();
+          updateShopButtons();
+          updateAccountSettingsPanel();
 
-          if (latestSkins[skin]) {
-            await walletRef.update({ activeSkin: skin });
-            activeSkin = skin;
-            updateShopButtons();
-            render();
-            alert("ეს სკინი უკვე გაქვს! ავტომატურად ავირჩიე.");
-          } else if (latestBalance < price) {
-            alert(
-              "არ გაქვს საკმარისი KARAQA COINS!\n" +
-              "შენი ბალანსი: " + latestBalance
-            );
+          if (ownedSkins[skin]) {
+            alert("ეს სკინი უკვე გაქვს!");
           } else {
-            alert(
-              "შეძენა ვერ მოხერხდა. Firebase-მა ცვლილება არ შეინახა. " +
-              "შეამოწმე Database Rules."
-            );
+            alert("შეძენა ვერ შესრულდა. Firebase-ის ბალანსია: " + latestBalance +
+              " | საჭირო მონეტები: " + purchasePrice +
+              ". შეამოწმე, რომ Firebase-ში balance ველია.");
           }
-
-          await loadSkins();
+          console.error("Skin purchase transaction was not committed.", {
+            uid: uid,
+            skin: skin,
+            price: purchasePrice,
+            freshWallet: freshWallet,
+            latestWallet: latestWallet
+          });
           return;
         }
 
-        var wallet = transaction.snapshot.val() || {};
-
-        coinBalance = Number(wallet.balance) || 0;
-        ownedSkins = wallet.skins || { classic: true };
+        var savedWallet = transaction.snapshot.val() || {};
+        coinBalance = Number(savedWallet.balance) || 0;
+        ownedSkins = savedWallet.skins || { classic: true };
         ownedSkins.classic = true;
-        activeSkin = wallet.activeSkin || skin;
+        activeSkin = savedWallet.activeSkin || skin;
 
         updateCoinDisplay();
         updateShopButtons();
+        updateAccountSettingsPanel();
         render();
-
         alert("გილოცავ! სკინი შეძენილია!");
-
       } catch (error) {
         console.error("Skin purchase error:", error);
-        alert("შეძენა ვერ მოხერხდა: " + error.message);
+        alert("შეძენა ვერ მოხერხდა: " + (error && error.message ? error.message : error));
       }
     }
 
@@ -1367,15 +1490,31 @@ document.getElementById("btnGoogleLogin").addEventListener(
 
       try {
         var uid = await ensureCoinUser();
+        var walletRef = window.chessDb.ref("karaqaWallets/" + uid);
+        var transaction = await walletRef.transaction(function (wallet) {
+          wallet = wallet || {};
+          wallet.skins = wallet.skins || { classic: true };
+          wallet.skins.classic = true;
+          if (!wallet.skins[skin]) return;
+          wallet.activeSkin = skin;
+          return wallet;
+        });
 
-        await window.chessDb.ref("karaqaWallets/" + uid)
-          .update({ activeSkin: skin });
+        if (!transaction.committed) {
+          alert("სკინის არჩევა ვერ მოხერხდა. შეამოწმე, გაქვს თუ არა ეს სკინი.");
+          return;
+        }
 
-        activeSkin = skin;
+        var wallet = transaction.snapshot.val() || {};
+        ownedSkins = wallet.skins || ownedSkins;
+        activeSkin = wallet.activeSkin || skin;
+        coinBalance = Number(wallet.balance) || 0;
+        updateCoinDisplay();
         updateShopButtons();
+        updateAccountSettingsPanel();
         render();
       } catch (error) {
-        alert("სკინის არჩევა ვერ მოხერხდა.");
+        alert("სკინის არჩევა ვერ მოხერხდა: " + (error.message || error));
         console.error(error);
       }
     }
@@ -1409,13 +1548,30 @@ document.getElementById("btnGoogleLogin").addEventListener(
     });
 
     document.getElementById("skinRainbow").addEventListener("click", function () {
-      alert("Rainbow Skin-ის უსაფრთხო $2 გადახდა ჯერ არ არის დაყენებული. გადახდის სისტემა მოგვიანებით დაემატება.");
+      ownedSkins.rainbow ? selectSkin("rainbow") : buySkin("rainbow", 12000);
     });
 
     loadSkins();
 
     function isWhite(p) {
       return p !== "." && p === p.toUpperCase();
+    }
+
+    /*
+      FIX 2:
+      თითოეულ მოთამაშეს თავისი სკინი აქვს.
+      ონლაინ თამაშში activeSkin გამოიყენება მხოლოდ საკუთარი ფერის ფიგურებზე.
+      ბოტის თამაშში სკინი გამოიყენება მხოლოდ მოთამაშის თეთრ ფიგურებზე.
+    */
+    function getPieceSkin(piece) {
+      if (!piece || piece === ".") return "classic";
+
+      if (onlineMode) {
+        var isMyPiece = isWhite(piece) === (onlineColor === "white");
+        return isMyPiece ? activeSkin : "classic";
+      }
+
+      return isWhite(piece) ? activeSkin : "classic";
     }
 
     function inside(r, c) {
@@ -1444,6 +1600,7 @@ document.getElementById("btnGoogleLogin").addEventListener(
       onlineMode = false;
       onlineColor = null;
       onlineMatchId = null;
+      onlineUid = null;
       stopOnlineListener();
       stopWaitingListener();
 
@@ -1819,7 +1976,6 @@ document.getElementById("btnGoogleLogin").addEventListener(
       publishOnlineState();
     }
 
-    /* FIX: moves-ის შემოწმება უსაფრთხოდ */
     function isMove(r, c) {
       if (!Array.isArray(moves)) return false;
 
@@ -1873,8 +2029,9 @@ document.getElementById("btnGoogleLogin").addEventListener(
       var ghost = document.createElement("img");
       ghost.src = pieceUrl(p);
 
-      if (activeSkin !== "classic") {
-        ghost.classList.add("piece-" + activeSkin);
+      var ghostSkin = getPieceSkin(p);
+      if (ghostSkin !== "classic") {
+        ghost.classList.add("piece-" + ghostSkin);
       }
 
       ghost.style.cssText =
@@ -2168,8 +2325,9 @@ document.getElementById("btnGoogleLogin").addEventListener(
         img.alt = p;
         img.draggable = false;
 
-        if (activeSkin !== "classic") {
-          img.classList.add("piece-" + activeSkin);
+        var pieceSkin = getPieceSkin(p);
+        if (pieceSkin !== "classic") {
+          img.classList.add("piece-" + pieceSkin);
         }
 
         if (drag && drag.r === r && drag.c === c) {
@@ -2214,7 +2372,6 @@ document.getElementById("btnGoogleLogin").addEventListener(
     }
 
     function render() {
-      /* FIX: არ დავხატოთ დაფა, სანამ ის ჯერ არ შექმნილა */
       if (!Array.isArray(board) || board.length !== 8) return;
 
       boardEl.innerHTML = "";
@@ -2230,7 +2387,12 @@ document.getElementById("btnGoogleLogin").addEventListener(
 
       if (onlineMode) {
         if (over) {
-          if (result === "resignation") {
+          if (result === "abandoned") {
+            text = winner === onlineColor
+              ? "მეტოქემ დატოვა თამაში — შენ მოიგე! 🏆"
+              : "თამაში დატოვებულია.";
+
+          } else if (result === "resignation") {
             text = winner === onlineColor
               ? "მეტოქე დანებდა — შენ მოიგე! 🏆"
               : "შენ დანებდი — წააგე! 🏳";
@@ -2278,6 +2440,7 @@ document.getElementById("btnGoogleLogin").addEventListener(
       onlineMode = false;
       onlineColor = null;
       onlineMatchId = null;
+      onlineUid = null;
       giveUpButton.style.display = "none";
       stopOnlineListener();
       stopWaitingListener();
@@ -2320,33 +2483,36 @@ document.getElementById("btnGoogleLogin").addEventListener(
       newGame();
     });
 
+    /*
+      FIX 3:
+      მენიუში დაბრუნებისას ონლაინ მატჩი სრულდება და ძველი
+      assignment-ები იშლება. შემდეგ მოთამაშეს ახალი მატჩის დაწყება შეუძლია.
+    */
     document.getElementById("menu").addEventListener("click", async function () {
       stopWaitingListener();
 
-      if (onlineUid && window.chessDb) {
-        try {
-          await window.chessDb.ref("matchmaking/waiting").transaction(
-            function (current) {
-              if (current && current.uid === onlineUid) {
-                return null;
-              }
+      var leavingOnlineGame = onlineMode;
+      var leavingUid = onlineUid;
 
-              return current;
-            }
-          );
+      if (leavingUid && window.chessDb) {
+        try {
+          await clearOldMatchmakingState(leavingUid);
         } catch (err) {
-          console.error("Waiting cleanup error:", err);
+          console.error("Multiplayer cleanup error:", err);
+          setOnlineStatus("ძველი თამაშის გასუფთავება ვერ მოხერხდა: " + err.message);
         }
       }
 
-      if (onlineMode) {
+      if (leavingOnlineGame) {
         onlineMode = false;
         onlineColor = null;
         onlineMatchId = null;
+        onlineUid = null;
         stopOnlineListener();
       }
 
       showLobby();
+      setOnlineStatus("");
     });
   </script>
 </body>
